@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
 ### Added
 
 - **Swift** target (`lang=swift`) on the official `modelcontextprotocol/swift-sdk`
@@ -38,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Swift HTTP fixture and standalone example now write the listening address
+  via `FileHandle.standardOutput.write` instead of `fflush(stdout)` for
+  Swift 6.4 strict concurrency compatibility on Linux.
 - `make setup` in `examples/5_python_standalone` failed because
   `protoc-gen-mcp-runtime` is not on PyPI; it now installs the runtime from
   `runtime/python`.
@@ -383,7 +388,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Four standalone examples (helloworld, weather API, file manager, CRM system).
 - Golden snapshot testing and stdio smoke tests.
 
-[Unreleased]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v0.6.0...v0.7.0
