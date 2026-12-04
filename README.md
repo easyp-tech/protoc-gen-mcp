@@ -45,30 +45,25 @@ one `.proto` review and lint cycle.
 ### Measured AI-Agent Build and Evolution Economics
 
 Controlled comparison of building identical MCP servers with an AI coding agent
-using **Native SDKs** (`modelcontextprotocol/go-sdk`, Python `mcp` + ASGI)
-versus **`protoc-gen-mcp v1.1.0`** (`+ protoc-gen-mcp-skill`). Both sides shared
-the same read-only in-memory business store and had to pass the exact same
-external black-box MCP conformance suite (`10/10` passes):
+using **`protoc-gen-mcp v1.1.0`** (`+ protoc-gen-mcp-skill`) relative to
+**Native SDKs** (`modelcontextprotocol/go-sdk`, Python `mcp` + ASGI). Both sides
+shared the same read-only in-memory business store and passed the exact same
+external black-box MCP conformance suite:
 
-| Scenario | Approach | Uncached Input | Cached Input | Output Tokens | Est. API Cost* | Hand-Maintained LOC | Generated LOC |
-|---|---|---:|---:|---:|---:|---:|---:|
-| **S — 1 tool** (Go) | Native SDK | 58,921 | 373,315 | 9,086 | **$0.37** | **156** | 0 |
-| **S — 1 tool** (Go) | `protoc-gen-mcp` | 132,939 (+126%) | 649,753 (+74%) | **8,734 (-4%)** | $0.63 (+70%) | 159 (`57` proto + `79` Go) | 286 |
-| **M — 6 tools + 4 resources + 2 prompts + MCP Apps + OAuth 2.1** (Go) | Native SDK | 130,734 | 2,180,276 | 39,940 | $1.32 | 948 | 0 |
-| **M — 6 tools + 4 resources + 2 prompts + MCP Apps + OAuth 2.1** (Go) | `protoc-gen-mcp` | **101,436 (-22%)** | **872,048 (-60%)** | **25,066 (-37%)** | **$0.81 (-38%)** | **664 (-30%)** (`297` proto + `302` Go) | 1,624 |
-| **XL — 30 tools (5 services) + 6 resources + 4 prompts + WKT + `oneof` + OAuth roles** (Go) | Native SDK | 258,649 | 1,778,913 | 73,296 | $2.14 | 2,476 | 0 |
-| **XL — 30 tools (5 services) + 6 resources + 4 prompts + WKT + `oneof` + OAuth roles** (Go) | `protoc-gen-mcp` | **161,460 (-38%)** | 1,799,654 (+1%) | **52,375 (-29%)** | **$1.54 (-28%)** | **2,336** (`1,099` proto + **1,187 Go, -52%**) | 6,415 |
-| **Day-2 — Evolve `M` (+2 tools, `dryRun`, new scope) + ship 2nd Python (`pyproject.toml`) server** | Native Go + Py SDK | 168,237 | 1,697,198 | 46,831 | $1.46 | 2,460 (`1,192` Go + `1,246` Py) | 0 |
-| **Day-2 — Evolve `M` (+2 tools, `dryRun`, new scope) + ship 2nd Python (`pyproject.toml`) server** | `protoc-gen-mcp` | **153,660 (-9%)** | 2,177,598 (+28%) | **28,581 (-39%)** | **$1.22 (-17%)** | **1,343 (-45%)** (`379` proto + `352` Go + **`478` Py, -62%**) | 3,097 |
-| **Lifecycle (`M + Day-2`) — Build + evolve + 2nd language** | Native Go + Py SDK | 298,971 | 3,877,474 | 86,771 | $2.78 | 2,460 (`1,192` Go + `1,246` Py) | 0 |
-| **Lifecycle (`M + Day-2`) — Build + evolve + 2nd language** | `protoc-gen-mcp` | **255,096 (-15%)** | **3,049,646 (-21%)** | **53,647 (-38%)** | **$2.03 (-27%)** | **1,343 (-45%)** (`379` proto + `352` Go + **`478` Py, -62%**) | 3,097 |
+| Scenario (`protoc-gen-mcp` vs Native SDK) | Uncached Input | Cached Input | Output Tokens | API Cost (`$`)* | Hand-Maintained LOC (Imperative Code) |
+|---|---:|---:|---:|---:|---:|
+| **S — 1 tool** (Go) | +126% | +74% | **-4%** | +70% | +2% (**-49%** Go) |
+| **M — 6 tools + 4 resources + 2 prompts + MCP Apps + OAuth 2.1** (Go) | **-22%** | **-60%** | **-37%** | **-38%** | **-30%** (**-68%** Go) |
+| **XL — 30 tools (5 services) + 6 resources + 4 prompts + WKT + `oneof` + OAuth roles** (Go) | **-38%** | +1% | **-29%** | **-28%** | **-6%** (**-52%** Go) |
+| **Day-2 — Evolve `M` (+2 tools, `dryRun`, new scope) + ship 2nd Python (`pyproject.toml`) server** | **-9%** | +28% | **-39%** | **-17%** | **-45%** (**-62%** Py) |
+| **Lifecycle (`M + Day-2`) — Build + evolve + 2nd language** | **-15%** | **-21%** | **-38%** | **-27%** | **-45%** (**-66%** Go + Py) |
 
-*\*`Est. API Cost` uses published frontier coding-model API rates of `$3.00 / 1M` uncached input, `$0.15 / 1M` cached input read, and `$15.00 / 1M` output tokens. Under other `1 : 0.05 : 5` tiers (for example `$2 / $0.10 / $10` or `$4 / $0.20 / $20` per 1M), dollar totals scale linearly with identical percentage deltas.*
+*\*`API Cost ($)` uses the standard `1 : 0.05 : 5` frontier coding-model pricing weight ratio (uncached input : cached input read : output tokens), so percentage deltas are invariant across model tiers.*
 
 Takeaways from the measurements:
-- **1-tool scripts do not need codegen:** on `S`, `output_tokens` is already 4% lower (`8,734` vs `9,086`), and the `+$0.26` (`+70%`) cost delta comes solely from reading the skill reference (`~74K` input tokens) for a single trivial tool.
-- **Plain `stdio` servers (without OAuth) get the same core savings once past ~5 tools:** in `XL`, **91.1%** (`2,256` of `2,476` LOC) of the native server is transport-agnostic JSON Schemas, DTOs, `oneof`/WKT validation, resources, and prompts — only `8.9%` (`220` LOC) is OAuth. Offloading those schemas and routers to codegen cuts expensive `output_tokens` by **29–39%** and total API dollar cost by **28–38%** (`M` and `XL`).
-- **Multi-language and Day-2 evolution compounds the gap:** across building `M`, evolving the contract, and shipping a second Python (`pyproject.toml`) package (`M + Day-2`), `protoc-gen-mcp` cuts API cost by **27%** (`$2.03` vs `$2.78`), cuts `output_tokens` by **38%**, and shrinks hand-written Python code by **62%** (`478` vs `1,246` LOC) — with every additional target (`npx`, Maven/Gradle, SwiftPM) reusing the same `.proto`.
+- **1-tool scripts do not need codegen:** on `S`, `output_tokens` is already **4% lower**, and the **+70%** cost delta comes solely from loading the skill reference into input context (**+126%** uncached input) for a single trivial tool.
+- **Plain `stdio` servers (without OAuth) get the same core savings once past ~5 tools:** in `XL`, **91%** of the native server is transport-agnostic JSON Schemas, DTOs, `oneof`/WKT validation, resources, and prompts — only **9%** is OAuth. Offloading those schemas and routers to codegen cuts expensive `output_tokens` by **29–39%** and total API dollar cost by **28–38%** (`M` and `XL`).
+- **Multi-language and Day-2 evolution compounds the gap:** across building `M`, evolving the contract, and shipping a second Python (`pyproject.toml`) package (`M + Day-2`), `protoc-gen-mcp` cuts API dollar cost by **27%**, cuts `output_tokens` by **38%**, and shrinks hand-written Python code by **62%** (**-66%** combined Go + Python imperative code) — with every additional target (`npx`, Maven/Gradle, SwiftPM) reusing the same `.proto`.
 - **Production OAuth parity out of the box when HTTP is enabled:** none of the native agent runs implemented real RS256 JWKS verification (stopping at fixture tokens), whereas every generated `New*MCPHTTPHandler` / `create_*_mcp_http_app` ships production RS256 JWKS verification by default.
 
 ## Supported MCP Primitives
