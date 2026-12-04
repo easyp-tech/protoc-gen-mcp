@@ -1,0 +1,196 @@
+syntax = "proto3";
+
+package cloudops.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/examples/12_cloud_ops_mcp/proto/cloudops/v1;cloudopsv1";
+
+import "cloudops/v1/platform.proto";
+import "google/protobuf/timestamp.proto";
+import "mcp/options/v1/options.proto";
+
+// ReleasesAPI manages platform version releases, upgrade readiness checks,
+// approvals, and aborts.
+service ReleasesAPI {
+  option (mcp.options.v1.service) = {
+    namespace: "cloudops_releases"
+    description: "Platform release inventory, preflight upgrade readiness evaluation, approval, and abort tools."
+  };
+
+  // ListPlatformReleases lists deployed, pending, and aborted platform releases.
+  rpc ListPlatformReleases(ListPlatformReleasesRequest) returns (ListPlatformReleasesResponse) {
+    option (mcp.options.v1.method) = {
+      title: "List platform releases"
+      description: "List platform releases filtered by rollout phase."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // GetPlatformRelease returns changelog, requirements, and approval status for one version.
+  rpc GetPlatformRelease(GetPlatformReleaseRequest) returns (GetPlatformReleaseResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get platform release"
+      description: "Inspect detailed release notes, prerequisites, and phase transitions for a platform version."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // EvaluateUpgradeReadiness checks live cluster health, incidents, and policy gates before upgrade.
+  rpc EvaluateUpgradeReadiness(EvaluateUpgradeReadinessRequest) returns (EvaluateUpgradeReadinessResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Evaluate upgrade readiness"
+      description: "Run live preflight checks (open SEV1 incidents, unhealthy workloads, degraded nodes, guardrails) for a target release."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // ApprovePlatformRelease approves a pending platform release once readiness checks pass.
+  rpc ApprovePlatformRelease(ApprovePlatformReleaseRequest) returns (ApprovePlatformReleaseResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Approve platform release"
+      description: "Approve and apply a pending platform release (requires cloudops:releases:approve scope)."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:releases:approve"]
+    };
+  }
+
+  // AbortPlatformRelease cancels a pending or rolling platform release.
+  rpc AbortPlatformRelease(AbortPlatformReleaseRequest) returns (AbortPlatformReleaseResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Abort platform release"
+      description: "Abort a pending or active platform release and keep the cluster on the current version."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: true
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:releases:approve"]
+    };
+  }
+}
+
+message ReadinessCheckItem {
+  string check_name = 1;
+  bool passed = 2;
+  bool blocking = 3;
+  string detail = 4;
+}
+
+message PlatformRelease {
+  string version = 1 [(mcp.options.v1.field) = {
+    description: "Semantic platform version."
+    examples: [{ string_value: "v1.32.0" }]
+  }];
+
+  string channel = 2 [(mcp.options.v1.field) = {
+    description: "Release channel (stable, rapid, lts)."
+    examples: [{ string_value: "stable" }]
+  }];
+
+  ReleasePhase phase = 3;
+  bool requires_approval = 4;
+  optional string approved_by = 5;
+  repeated string highlights = 6;
+  repeated string breaking_notices = 7;
+  google.protobuf.Timestamp published_at = 8;
+  optional google.protobuf.Timestamp deployed_at = 9;
+}
+
+message ListPlatformReleasesRequest {
+  optional ReleasePhase phase = 1 [(mcp.options.v1.field) = {
+    description: "Optional release phase filter."
+  }];
+}
+
+message ListPlatformReleasesResponse {
+  string current_version = 1;
+  repeated PlatformRelease releases = 2;
+}
+
+message GetPlatformReleaseRequest {
+  string version = 1 [(mcp.options.v1.field) = {
+    description: "Platform version to inspect."
+    examples: [{ string_value: "v1.32.0" }]
+    min_length: 2
+  }];
+}
+
+message GetPlatformReleaseResponse {
+  PlatformRelease release = 1;
+}
+
+message EvaluateUpgradeReadinessRequest {
+  string target_version = 1 [(mcp.options.v1.field) = {
+    description: "Target platform version to evaluate."
+    examples: [{ string_value: "v1.32.0" }]
+    min_length: 2
+  }];
+}
+
+message EvaluateUpgradeReadinessResponse {
+  string current_version = 1;
+  string target_version = 2;
+  bool ready_to_approve = 3;
+  repeated ReadinessCheckItem checks = 4;
+  repeated string blockers = 5;
+}
+
+message ApprovePlatformReleaseRequest {
+  string version = 1 [(mcp.options.v1.field) = {
+    description: "Pending platform release version to approve."
+    examples: [{ string_value: "v1.32.0" }]
+    min_length: 2
+  }];
+
+  string approval_note = 2 [(mcp.options.v1.field) = {
+    description: "Mandatory operator note recorded in the release and audit log."
+    min_length: 3
+  }];
+
+  optional bool force_override = 3 [(mcp.options.v1.field) = {
+    description: "Bypass non-critical readiness warnings (still blocked by SEV1 incidents unless explicitly overridden)."
+    default_value: { bool_value: false }
+  }];
+}
+
+message ApprovePlatformReleaseResponse {
+  PlatformRelease release = 1;
+  string previous_version = 2;
+}
+
+message AbortPlatformReleaseRequest {
+  string version = 1 [(mcp.options.v1.field) = {
+    description: "Platform release version to abort."
+    examples: [{ string_value: "v1.32.0" }]
+    min_length: 2
+  }];
+
+  string reason = 2 [(mcp.options.v1.field) = {
+    description: "Reason for halting the release."
+    min_length: 5
+  }];
+}
+
+message AbortPlatformReleaseResponse {
+  PlatformRelease release = 1;
+}

@@ -1,0 +1,45 @@
+deps:
+  - github.com/easyp-tech/protoc-gen-mcp
+
+lint:
+  use:
+    - DIRECTORY_SAME_PACKAGE
+    - PACKAGE_DEFINED
+    - PACKAGE_DIRECTORY_MATCH
+    - PACKAGE_SAME_DIRECTORY
+    - PACKAGE_LOWER_SNAKE_CASE
+    - PACKAGE_VERSION_SUFFIX
+    - FILE_LOWER_SNAKE_CASE
+    - MESSAGE_PASCAL_CASE
+    - FIELD_LOWER_SNAKE_CASE
+    - ENUM_PASCAL_CASE
+    - ENUM_VALUE_UPPER_SNAKE_CASE
+    - ENUM_FIRST_VALUE_ZERO
+    - ONEOF_LOWER_SNAKE_CASE
+    - RPC_PASCAL_CASE
+    - SERVICE_PASCAL_CASE
+    - SERVICE_SUFFIX
+    - RPC_REQUEST_RESPONSE_UNIQUE
+    - RPC_REQUEST_STANDARD_NAME
+    - RPC_RESPONSE_STANDARD_NAME
+    - RPC_NO_CLIENT_STREAMING
+    - RPC_NO_SERVER_STREAMING
+    - IMPORT_NO_PUBLIC
+    - IMPORT_NO_WEAK
+
+  service_suffix: API
+
+generate:
+  inputs:
+    - directory:
+        path: "."
+        root: "proto"
+  plugins:
+    - name: go
+      out: proto
+      opts:
+        paths: source_relative
+    - command: ["go", "run", "../../cmd/protoc-gen-mcp"]
+      out: proto
+      opts:
+        paths: source_relative

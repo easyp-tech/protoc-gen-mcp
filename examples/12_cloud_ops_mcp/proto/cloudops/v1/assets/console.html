@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CloudOps Fleet Console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --border: #24304f;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 18px; letter-spacing: 0.02em; }
+    .meta { color: var(--muted); font-size: 12px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .ok { background: rgba(34, 197, 94, 0.16); color: var(--ok); }
+    .warn { background: rgba(245, 158, 11, 0.16); color: var(--warn); }
+    .crit { background: rgba(239, 68, 68, 0.16); color: var(--crit); }
+    .section-title { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 16px 0 8px; }
+    pre {
+      margin: 0;
+      padding: 12px;
+      background: #080c18;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: #cbd5e1;
+      font-size: 12px;
+      overflow-x: auto;
+    }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 10px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CloudOps Fleet Console</h1>
+    <span class="meta" id="cluster-meta">prod-eu-central-1 · MCP Apps UI</span>
+  </header>
+
+  <section class="grid">
+    <div class="card">
+      <div class="label">Cluster Health</div>
+      <div class="value"><span class="badge warn" id="health-badge">DEGRADED</span></div>
+    </div>
+    <div class="card">
+      <div class="label">Ready Nodes</div>
+      <div class="value" id="ready-nodes">5 / 6</div>
+    </div>
+    <div class="card">
+      <div class="label">Unhealthy Workloads</div>
+      <div class="value" id="unhealthy-workloads">2</div>
+    </div>
+    <div class="card">
+      <div class="label">Open Incidents</div>
+      <div class="value" id="open-incidents">2</div>
+    </div>
+  </section>
+
+  <div class="section-title">Live Tool Payload Snapshot</div>
+  <div class="toolbar">
+    <button type="button" id="copy-btn">Copy JSON Snapshot</button>
+    <span class="meta" id="copy-status"></span>
+  </div>
+  <pre id="payload-view">Waiting for cloudops_diag_GetClusterOverview structured payload...</pre>
+
+  <script>
+    const payloadEl = document.getElementById("payload-view");
+    const copyBtn = document.getElementById("copy-btn");
+    const copyStatus = document.getElementById("copy-status");
+    let latestPayload = {
+      cluster: "prod-eu-central-1",
+      platformVersion: "v1.31.6",
+      health: "HEALTH_STATUS_DEGRADED",
+      readyNodes: 5,
+      totalNodes: 6,
+      unhealthyWorkloads: 2,
+      openIncidents: 2
+    };
+
+    function render(data) {
+      latestPayload = data;
+      payloadEl.textContent = JSON.stringify(data, null, 2);
+      if (typeof data.readyNodes === "number" && typeof data.totalNodes === "number") {
+        document.getElementById("ready-nodes").textContent = `${data.readyNodes} / ${data.totalNodes}`;
+      }
+      if (typeof data.unhealthyWorkloads === "number") {
+        document.getElementById("unhealthy-workloads").textContent = String(data.unhealthyWorkloads);
+      }
+      if (typeof data.openIncidents === "number") {
+        document.getElementById("open-incidents").textContent = String(data.openIncidents);
+      }
+      const badge = document.getElementById("health-badge");
+      const health = String(data.health || "DEGRADED");
+      badge.textContent = health.replace("HEALTH_STATUS_", "");
+      badge.className = "badge " + (health.includes("HEALTHY") ? "ok" : health.includes("CRITICAL") ? "crit" : "warn");
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event.data && event.data.type === "mcp:tool-result" && event.data.structuredContent) {
+        render(event.data.structuredContent);
+      }
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(latestPayload, null, 2));
+        copyStatus.textContent = "Copied snapshot to clipboard.";
+      } catch (_err) {
+        copyStatus.textContent = "Clipboard unavailable in this host.";
+      }
+    });
+
+    render(latestPayload);
+  </script>
+</body>
+</html>

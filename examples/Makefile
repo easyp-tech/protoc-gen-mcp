@@ -14,6 +14,7 @@ generate:
 	$(MAKE) -C 7_kotlin_standalone generate
 	$(MAKE) -C 8_typescript_standalone generate
 	$(MAKE) -C 9_swift_standalone generate
+	$(MAKE) -C 12_cloud_ops_mcp generate
 
 lint:
 	$(MAKE) clean-build-artifacts
@@ -24,3 +25,4 @@ lint:
 	$(MAKE) -C 7_kotlin_standalone lint
 	$(MAKE) -C 8_typescript_standalone lint
 	$(MAKE) -C 9_swift_standalone lint
+	$(MAKE) -C 12_cloud_ops_mcp lint

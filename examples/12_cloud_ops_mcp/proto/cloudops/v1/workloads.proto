@@ -1,0 +1,392 @@
+syntax = "proto3";
+
+package cloudops.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/examples/12_cloud_ops_mcp/proto/cloudops/v1;cloudopsv1";
+
+import "cloudops/v1/platform.proto";
+import "google/protobuf/timestamp.proto";
+import "mcp/options/v1/options.proto";
+
+// WorkloadsAPI manages application deployments, rollouts, image upgrades,
+// rollbacks, and resource sizing across namespaces.
+service WorkloadsAPI {
+  option (mcp.options.v1.service) = {
+    namespace: "cloudops_workloads"
+    description: "Application deployment inspection, scaling, restart, image update, rollback, and resource sizing tools."
+  };
+
+  // ListDeployments lists deployments with optional namespace and phase filters.
+  rpc ListDeployments(ListDeploymentsRequest) returns (ListDeploymentsResponse) {
+    option (mcp.options.v1.method) = {
+      title: "List deployments"
+      description: "List deployments across the cluster or a single namespace with replica and rollout health."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // GetDeployment returns full runtime status, image, resource limits, and conditions for one deployment.
+  rpc GetDeployment(GetDeploymentRequest) returns (GetDeploymentResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get deployment"
+      description: "Fetch detailed configuration, replica counts, resource limits, and conditions for a deployment."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // GetRolloutHistory returns recorded revisions for a deployment to support safe rollback decisions.
+  rpc GetRolloutHistory(GetRolloutHistoryRequest) returns (GetRolloutHistoryResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get rollout history"
+      description: "Inspect revision history (images, authors, timestamps, and stability notes) for a deployment."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // ScaleDeployment adjusts the desired replica count of a deployment.
+  rpc ScaleDeployment(ScaleDeploymentRequest) returns (ScaleDeploymentResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Scale deployment"
+      description: "Set desired replica count for a deployment."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:workloads:write"]
+    };
+  }
+
+  // RestartDeployment triggers a rolling restart of all pods in a deployment.
+  rpc RestartDeployment(RestartDeploymentRequest) returns (RestartDeploymentResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Restart deployment"
+      description: "Trigger a rolling restart of a deployment without changing its container image."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: false
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:workloads:write"]
+    };
+  }
+
+  // UpdateDeploymentImage rolls out a new container image tag to a deployment.
+  rpc UpdateDeploymentImage(UpdateDeploymentImageRequest) returns (UpdateDeploymentImageResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Update deployment image"
+      description: "Deploy a new container image tag and record a new rollout revision."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: false
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:workloads:write"]
+    };
+  }
+
+  // RollbackDeployment reverts a deployment to a previous known-good revision.
+  rpc RollbackDeployment(RollbackDeploymentRequest) returns (RollbackDeploymentResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Rollback deployment"
+      description: "Roll back a deployment to a specified revision (or the previous healthy revision if omitted)."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:workloads:write"]
+    };
+  }
+
+  // TuneWorkloadResources updates CPU/memory sizing via either a named preset or explicit quantities.
+  rpc TuneWorkloadResources(TuneWorkloadResourcesRequest) returns (TuneWorkloadResourcesResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Tune workload resources"
+      description: "Apply either a standard sizing preset (small/medium/large) or explicit CPU and memory requests/limits."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:workloads:write"]
+    };
+  }
+
+  // PauseRollout pauses or resumes an active deployment rollout.
+  rpc PauseRollout(PauseRolloutRequest) returns (PauseRolloutResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Pause or resume rollout"
+      description: "Toggle rollout pause state on a deployment during investigation."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:workloads:write"]
+    };
+  }
+}
+
+message RolloutRevision {
+  int32 revision = 1;
+  string image = 2;
+  string change_cause = 3;
+  string deployed_by = 4;
+  google.protobuf.Timestamp deployed_at = 5;
+  bool known_good = 6;
+}
+
+message DeploymentInfo {
+  ResourceMeta meta = 1;
+  string namespace = 2;
+  string image = 3;
+  int32 current_revision = 4;
+  int32 desired_replicas = 5;
+  int32 ready_replicas = 6;
+  int32 restart_count = 7;
+  WorkloadPhase phase = 8;
+  bool paused = 9;
+  string target_pool = 10;
+  ResourceQuantities requests = 11;
+  ResourceQuantities limits = 12;
+  repeated Condition conditions = 13;
+  string last_error = 14;
+}
+
+message ListDeploymentsRequest {
+  optional string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Optional namespace filter."
+    examples: [{ string_value: "checkout" }]
+  }];
+
+  optional WorkloadPhase phase = 2 [(mcp.options.v1.field) = {
+    description: "Optional workload phase filter."
+  }];
+}
+
+message ListDeploymentsResponse {
+  repeated DeploymentInfo deployments = 1;
+}
+
+message GetDeploymentRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace owning the deployment."
+    examples: [{ string_value: "checkout" }]
+    min_length: 1
+  }];
+
+  string name = 2 [(mcp.options.v1.field) = {
+    description: "Deployment name."
+    examples: [{ string_value: "checkout-api" }]
+    min_length: 1
+  }];
+}
+
+message GetDeploymentResponse {
+  DeploymentInfo deployment = 1;
+}
+
+message GetRolloutHistoryRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace owning the deployment."
+    examples: [{ string_value: "checkout" }]
+    min_length: 1
+  }];
+
+  string name = 2 [(mcp.options.v1.field) = {
+    description: "Deployment name."
+    examples: [{ string_value: "checkout-api" }]
+    min_length: 1
+  }];
+}
+
+message GetRolloutHistoryResponse {
+  string namespace = 1;
+  string name = 2;
+  int32 current_revision = 3;
+  repeated RolloutRevision revisions = 4;
+}
+
+message ScaleDeploymentRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace owning the deployment."
+    min_length: 1
+  }];
+
+  string name = 2 [(mcp.options.v1.field) = {
+    description: "Deployment name."
+    min_length: 1
+  }];
+
+  int32 replicas = 3 [(mcp.options.v1.field) = {
+    description: "Desired replica count."
+    examples: [{ number_value: 4 }]
+    minimum: 0
+    maximum: 100
+  }];
+
+  optional string reason = 4;
+}
+
+message ScaleDeploymentResponse {
+  DeploymentInfo deployment = 1;
+  int32 previous_replicas = 2;
+}
+
+message RestartDeploymentRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace owning the deployment."
+    min_length: 1
+  }];
+
+  string name = 2 [(mcp.options.v1.field) = {
+    description: "Deployment name."
+    min_length: 1
+  }];
+
+  optional string reason = 3;
+}
+
+message RestartDeploymentResponse {
+  DeploymentInfo deployment = 1;
+  google.protobuf.Timestamp restarted_at = 2;
+}
+
+message UpdateDeploymentImageRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace owning the deployment."
+    min_length: 1
+  }];
+
+  string name = 2 [(mcp.options.v1.field) = {
+    description: "Deployment name."
+    min_length: 1
+  }];
+
+  string image = 3 [(mcp.options.v1.field) = {
+    description: "Container image reference with immutable tag or digest."
+    examples: [{ string_value: "registry.example.com/checkout-api:v2.13.9" }]
+    min_length: 3
+  }];
+
+  string change_cause = 4 [(mcp.options.v1.field) = {
+    description: "Summary recorded in rollout history."
+    min_length: 3
+  }];
+}
+
+message UpdateDeploymentImageResponse {
+  DeploymentInfo deployment = 1;
+  int32 new_revision = 2;
+}
+
+message RollbackDeploymentRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace owning the deployment."
+    examples: [{ string_value: "checkout" }]
+    min_length: 1
+  }];
+
+  string name = 2 [(mcp.options.v1.field) = {
+    description: "Deployment name."
+    examples: [{ string_value: "checkout-api" }]
+    min_length: 1
+  }];
+
+  optional int32 target_revision = 3 [(mcp.options.v1.field) = {
+    description: "Revision number to restore; omit to roll back to the latest known-good revision."
+    minimum: 1
+  }];
+
+  optional string reason = 4 [(mcp.options.v1.field) = {
+    description: "Operational reason recorded in audit log."
+    examples: [{ string_value: "Mitigate CrashLoopBackOff introduced by v2.14.0-rc3" }]
+  }];
+}
+
+message RollbackDeploymentResponse {
+  DeploymentInfo deployment = 1;
+  int32 rolled_back_from_revision = 2;
+  int32 restored_revision = 3;
+}
+
+message ExplicitResourceSpec {
+  ResourceQuantities requests = 1;
+  ResourceQuantities limits = 2;
+}
+
+message TuneWorkloadResourcesRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace owning the deployment."
+    min_length: 1
+  }];
+
+  string name = 2 [(mcp.options.v1.field) = {
+    description: "Deployment name."
+    min_length: 1
+  }];
+
+  oneof sizing {
+    option (mcp.options.v1.oneof) = {
+      description: "Provide either a named sizing preset or explicit CPU/memory requests and limits."
+      required: true
+    };
+
+    string preset = 3 [(mcp.options.v1.field) = {
+      description: "Standard sizing profile: small, medium, or large."
+      pattern: "^(small|medium|large)$"
+      examples: [{ string_value: "medium" }]
+    }];
+
+    ExplicitResourceSpec explicit = 4 [(mcp.options.v1.field) = {
+      description: "Explicit CPU and memory requests/limits."
+    }];
+  }
+}
+
+message TuneWorkloadResourcesResponse {
+  DeploymentInfo deployment = 1;
+  string applied_mode = 2;
+}
+
+message PauseRolloutRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace owning the deployment."
+    min_length: 1
+  }];
+
+  string name = 2 [(mcp.options.v1.field) = {
+    description: "Deployment name."
+    min_length: 1
+  }];
+
+  bool paused = 3 [(mcp.options.v1.field) = {
+    description: "True to pause rollout, false to resume."
+  }];
+}
+
+message PauseRolloutResponse {
+  DeploymentInfo deployment = 1;
+}

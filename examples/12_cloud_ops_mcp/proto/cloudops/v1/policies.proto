@@ -1,0 +1,202 @@
+syntax = "proto3";
+
+package cloudops.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/examples/12_cloud_ops_mcp/proto/cloudops/v1;cloudopsv1";
+
+import "cloudops/v1/platform.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "mcp/options/v1/options.proto";
+
+// PoliciesAPI manages admission guardrails, policy dry-run simulations,
+// and scheduled maintenance windows.
+service PoliciesAPI {
+  option (mcp.options.v1.service) = {
+    namespace: "cloudops_policies"
+    description: "Guardrail policy administration, compliance simulation, and maintenance window scheduling tools."
+  };
+
+  // ListGuardrailPolicies returns all configured safety and blast-radius policies.
+  rpc ListGuardrailPolicies(ListGuardrailPoliciesRequest) returns (ListGuardrailPoliciesResponse) {
+    option (mcp.options.v1.method) = {
+      title: "List guardrail policies"
+      description: "List active cluster guardrail policies with enforcement mode and target scopes."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // SimulatePolicyCheck evaluates a proposed change against active guardrail policies without mutating state.
+  rpc SimulatePolicyCheck(SimulatePolicyCheckRequest) returns (SimulatePolicyCheckResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Simulate policy check"
+      description: "Dry-run a proposed image, replica count, or release rollout against configured guardrail policies."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // UpsertGuardrailPolicy creates or updates a guardrail policy using structured parameters and an optional field mask.
+  rpc UpsertGuardrailPolicy(UpsertGuardrailPolicyRequest) returns (UpsertGuardrailPolicyResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Upsert guardrail policy"
+      description: "Create or update a guardrail policy with structured JSON parameters (requires cloudops:policies:admin)."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:policies:admin"]
+    };
+  }
+
+  // ScheduleMaintenanceWindow registers a planned maintenance window for upgrades or node replacements.
+  rpc ScheduleMaintenanceWindow(ScheduleMaintenanceWindowRequest) returns (ScheduleMaintenanceWindowResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Schedule maintenance window"
+      description: "Register a time-bounded maintenance window for disruptive cluster operations (requires cloudops:policies:admin)."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: false
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:policies:admin"]
+    };
+  }
+}
+
+message GuardrailPolicy {
+  string id = 1 [(mcp.options.v1.field) = {
+    description: "Unique guardrail policy identifier."
+    examples: [{ string_value: "pol-require-pdb" }]
+    min_length: 3
+  }];
+
+  string title = 2;
+  string description = 3;
+  PolicyEnforcementMode mode = 4;
+  repeated string target_namespaces = 5 [(mcp.options.v1.field) = {
+    description: "Namespaces covered by this policy (empty means cluster-wide)."
+    unique_items: true
+  }];
+  google.protobuf.Struct parameters = 6 [(mcp.options.v1.field) = {
+    description: "Arbitrary JSON rule parameters evaluated by the guardrail engine."
+  }];
+  optional google.protobuf.Timestamp updated_at = 7 [(mcp.options.v1.field) = {
+    description: "Server-maintained UTC timestamp of the last update."
+    read_only: true
+  }];
+}
+
+message PolicyFinding {
+  string policy_id = 1;
+  PolicyEnforcementMode mode = 2;
+  bool passed = 3;
+  string message = 4;
+}
+
+message MaintenanceWindow {
+  string id = 1;
+  string title = 2;
+  google.protobuf.Timestamp starts_at = 3;
+  google.protobuf.Duration duration = 4;
+  repeated string allowed_actions = 5;
+  string created_by = 6;
+}
+
+message ListGuardrailPoliciesRequest {
+  optional PolicyEnforcementMode mode = 1 [(mcp.options.v1.field) = {
+    description: "Optional filter by enforcement mode."
+  }];
+
+  optional string namespace = 2 [(mcp.options.v1.field) = {
+    description: "Return only policies matching this namespace."
+  }];
+}
+
+message ListGuardrailPoliciesResponse {
+  repeated GuardrailPolicy policies = 1;
+  repeated MaintenanceWindow maintenance_windows = 2;
+}
+
+message SimulatePolicyCheckRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Target namespace for the simulated change."
+    examples: [{ string_value: "checkout" }]
+    min_length: 1
+  }];
+
+  string action = 2 [(mcp.options.v1.field) = {
+    description: "Proposed operation such as UpdateDeploymentImage, ScaleDeployment, or ApprovePlatformRelease."
+    examples: [{ string_value: "UpdateDeploymentImage" }]
+    min_length: 2
+  }];
+
+  optional string image = 3 [(mcp.options.v1.field) = {
+    description: "Optional container image to validate against registry/tag policies."
+    examples: [{ string_value: "registry.example.com/checkout-api:v2.13.9" }]
+  }];
+
+  optional int32 desired_replicas = 4 [(mcp.options.v1.field) = {
+    description: "Optional replica count to validate against HA minimum replica policies."
+    minimum: 0
+    maximum: 100
+  }];
+}
+
+message SimulatePolicyCheckResponse {
+  bool allowed = 1;
+  repeated PolicyFinding findings = 2;
+}
+
+message UpsertGuardrailPolicyRequest {
+  GuardrailPolicy policy = 1;
+
+  optional google.protobuf.FieldMask update_mask = 2 [(mcp.options.v1.field) = {
+    description: "Optional field mask limiting which fields are updated on an existing policy."
+  }];
+}
+
+message UpsertGuardrailPolicyResponse {
+  GuardrailPolicy policy = 1;
+  bool created = 2;
+}
+
+message ScheduleMaintenanceWindowRequest {
+  string title = 1 [(mcp.options.v1.field) = {
+    description: "Short description of the planned maintenance."
+    examples: [{ string_value: "Platform v1.32.0 upgrade window" }]
+    min_length: 5
+  }];
+
+  google.protobuf.Timestamp starts_at = 2 [(mcp.options.v1.field) = {
+    description: "UTC start time for the window."
+  }];
+
+  google.protobuf.Duration duration = 3 [(mcp.options.v1.field) = {
+    description: "Window duration (e.g. 7200s)."
+  }];
+
+  repeated string allowed_actions = 4 [(mcp.options.v1.field) = {
+    description: "Operations authorized during this maintenance window."
+    min_items: 1
+    unique_items: true
+  }];
+}
+
+message ScheduleMaintenanceWindowResponse {
+  MaintenanceWindow window = 1;
+}

@@ -1,0 +1,360 @@
+// Package cloudops.v1 defines a multi-file, multi-service CloudOps fleet control
+// plane MCP contract demonstrating large-scale protobuf-first MCP composition.
+syntax = "proto3";
+
+package cloudops.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/examples/12_cloud_ops_mcp/proto/cloudops/v1;cloudopsv1";
+
+import "google/protobuf/timestamp.proto";
+import "mcp/options/v1/options.proto";
+
+// File-level server configuration generates NewPlatformMCPServer and
+// NewPlatformMCPHTTPHandler. Sibling files in cloudops.v1 register their six
+// tool services, nine resources, and six prompts onto the returned *mcp.Server.
+option (mcp.options.v1.server) = {
+  name: "cloudops-mcp"
+  version: "v1.1.0"
+  oauth: {
+    resource_url: "https://mcp.example.com/mcp"
+    authorization_servers: ["https://auth.example.com"]
+    scopes: ["cloudops:read"]
+    issuer: "https://auth.example.com"
+    jwks_uri: "https://auth.example.com/.well-known/jwks.json"
+    audience: "https://mcp.example.com/mcp"
+    mcp_path: "/mcp"
+  }
+  apps: {
+    enabled: true
+  }
+};
+
+// Environment identifies the deployment tier of a cluster or release.
+enum Environment {
+  option (mcp.options.v1.enum) = {
+    title: "Environment"
+    description: "Cluster deployment tier."
+  };
+
+  ENVIRONMENT_UNSPECIFIED = 0 [(mcp.options.v1.enum_value) = { hidden: true }];
+  ENVIRONMENT_DEV = 1 [(mcp.options.v1.enum_value) = {
+    description: "Development environment."
+  }];
+  ENVIRONMENT_STAGING = 2 [(mcp.options.v1.enum_value) = {
+    description: "Pre-production staging environment."
+  }];
+  ENVIRONMENT_PRODUCTION = 3 [(mcp.options.v1.enum_value) = {
+    description: "Customer-facing production environment."
+  }];
+}
+
+// HealthStatus summarizes operational health of a cluster, node, or workload.
+enum HealthStatus {
+  option (mcp.options.v1.enum) = {
+    title: "Health Status"
+    description: "Aggregated health classification."
+  };
+
+  HEALTH_STATUS_UNSPECIFIED = 0 [(mcp.options.v1.enum_value) = { hidden: true }];
+  HEALTH_STATUS_HEALTHY = 1 [(mcp.options.v1.enum_value) = {
+    description: "All probes, conditions, and SLO targets are green."
+  }];
+  HEALTH_STATUS_DEGRADED = 2 [(mcp.options.v1.enum_value) = {
+    description: "Partial degradation, pressure condition, or elevated error rate."
+  }];
+  HEALTH_STATUS_CRITICAL = 3 [(mcp.options.v1.enum_value) = {
+    description: "Active outage, unready critical workload, or SEV1 incident."
+  }];
+}
+
+// Severity classifies incident urgency and SLA requirements.
+enum Severity {
+  option (mcp.options.v1.enum) = {
+    title: "Incident Severity"
+    description: "Operational severity level for incidents and alerts."
+  };
+
+  SEVERITY_UNSPECIFIED = 0 [(mcp.options.v1.enum_value) = { hidden: true }];
+  SEVERITY_SEV1 = 1 [(mcp.options.v1.enum_value) = {
+    description: "Critical customer-facing outage; blocks platform upgrades."
+  }];
+  SEVERITY_SEV2 = 2 [(mcp.options.v1.enum_value) = {
+    description: "High-impact degradation affecting redundancy or latency."
+  }];
+  SEVERITY_SEV3 = 3 [(mcp.options.v1.enum_value) = {
+    description: "Minor operational anomaly without immediate user impact."
+  }];
+}
+
+// NodeRole distinguishes control-plane, general compute, and GPU worker nodes.
+enum NodeRole {
+  option (mcp.options.v1.enum) = {
+    title: "Node Role"
+    description: "Scheduling role assigned to a cluster node."
+  };
+
+  NODE_ROLE_UNSPECIFIED = 0 [(mcp.options.v1.enum_value) = { hidden: true }];
+  NODE_ROLE_SYSTEM = 1 [(mcp.options.v1.enum_value) = {
+    description: "Control plane and platform system components."
+  }];
+  NODE_ROLE_WORKER = 2 [(mcp.options.v1.enum_value) = {
+    description: "General-purpose stateless and stateful application workloads."
+  }];
+  NODE_ROLE_GPU = 3 [(mcp.options.v1.enum_value) = {
+    description: "GPU-accelerated inference and batch workloads."
+  }];
+}
+
+// WorkloadPhase describes the runtime rollout state of a deployment.
+enum WorkloadPhase {
+  option (mcp.options.v1.enum) = {
+    title: "Workload Phase"
+    description: "Runtime availability state of a deployment."
+  };
+
+  WORKLOAD_PHASE_UNSPECIFIED = 0 [(mcp.options.v1.enum_value) = { hidden: true }];
+  WORKLOAD_PHASE_RUNNING = 1 [(mcp.options.v1.enum_value) = {
+    description: "All desired replicas are ready and serving traffic."
+  }];
+  WORKLOAD_PHASE_PROGRESSING = 2 [(mcp.options.v1.enum_value) = {
+    description: "A rollout or scale operation is currently in progress."
+  }];
+  WORKLOAD_PHASE_DEGRADED = 3 [(mcp.options.v1.enum_value) = {
+    description: "Fewer replicas than desired are ready."
+  }];
+  WORKLOAD_PHASE_CRASH_LOOP = 4 [(mcp.options.v1.enum_value) = {
+    description: "Containers are repeatedly crashing (CrashLoopBackOff)."
+  }];
+  WORKLOAD_PHASE_PAUSED = 5 [(mcp.options.v1.enum_value) = {
+    description: "Rollout is explicitly paused by an operator."
+  }];
+}
+
+// IncidentState tracks lifecycle transitions of an operational incident.
+enum IncidentState {
+  option (mcp.options.v1.enum) = {
+    title: "Incident State"
+    description: "Lifecycle status of an operational incident."
+  };
+
+  INCIDENT_STATE_UNSPECIFIED = 0 [(mcp.options.v1.enum_value) = { hidden: true }];
+  INCIDENT_STATE_OPEN = 1 [(mcp.options.v1.enum_value) = {
+    description: "Newly declared and awaiting triage."
+  }];
+  INCIDENT_STATE_INVESTIGATING = 2 [(mcp.options.v1.enum_value) = {
+    description: "Root cause analysis is actively underway."
+  }];
+  INCIDENT_STATE_MITIGATED = 3 [(mcp.options.v1.enum_value) = {
+    description: "Customer impact has stopped; monitoring stability."
+  }];
+  INCIDENT_STATE_RESOLVED = 4 [(mcp.options.v1.enum_value) = {
+    description: "Fully resolved and closed."
+  }];
+}
+
+// ReleasePhase tracks the rollout lifecycle of a platform version release.
+enum ReleasePhase {
+  option (mcp.options.v1.enum) = {
+    title: "Release Phase"
+    description: "Rollout state of a platform release."
+  };
+
+  RELEASE_PHASE_UNSPECIFIED = 0 [(mcp.options.v1.enum_value) = { hidden: true }];
+  RELEASE_PHASE_PENDING_APPROVAL = 1 [(mcp.options.v1.enum_value) = {
+    description: "Ready for preflight check and operator approval."
+  }];
+  RELEASE_PHASE_DEPLOYING = 2 [(mcp.options.v1.enum_value) = {
+    description: "Actively rolling out across control plane and node pools."
+  }];
+  RELEASE_PHASE_DEPLOYED = 3 [(mcp.options.v1.enum_value) = {
+    description: "Fully deployed and healthy."
+  }];
+  RELEASE_PHASE_ABORTED = 4 [(mcp.options.v1.enum_value) = {
+    description: "Halted or rolled back before completion."
+  }];
+}
+
+// PolicyEnforcementMode controls whether guardrail violations block mutations.
+enum PolicyEnforcementMode {
+  option (mcp.options.v1.enum) = {
+    title: "Policy Enforcement Mode"
+    description: "Action taken when a guardrail policy rule matches."
+  };
+
+  POLICY_ENFORCEMENT_MODE_UNSPECIFIED = 0 [(mcp.options.v1.enum_value) = { hidden: true }];
+  POLICY_ENFORCEMENT_MODE_AUDIT = 1 [(mcp.options.v1.enum_value) = {
+    description: "Log policy findings without blocking operations."
+  }];
+  POLICY_ENFORCEMENT_MODE_WARN = 2 [(mcp.options.v1.enum_value) = {
+    description: "Return warnings to callers while permitting the operation."
+  }];
+  POLICY_ENFORCEMENT_MODE_ENFORCE = 3 [(mcp.options.v1.enum_value) = {
+    description: "Reject non-compliant mutations."
+  }];
+}
+
+// PageRequest controls pagination for list tools.
+message PageRequest {
+  optional int32 limit = 1 [(mcp.options.v1.field) = {
+    description: "Maximum number of records to return per page."
+    default_value: { number_value: 50 }
+    examples: [{ number_value: 25 }]
+    minimum: 1
+    maximum: 200
+  }];
+
+  optional string cursor = 2 [(mcp.options.v1.field) = {
+    description: "Opaque pagination cursor returned by a previous response."
+    examples: [{ string_value: "offset:25" }]
+  }];
+}
+
+// PageInfo describes pagination state for list responses.
+message PageInfo {
+  int32 total_count = 1 [(mcp.options.v1.field) = {
+    description: "Total number of matching items across all pages."
+    minimum: 0
+  }];
+
+  optional string next_cursor = 2 [(mcp.options.v1.field) = {
+    description: "Cursor for fetching the next page, omitted on the last page."
+  }];
+}
+
+// ResourceMeta carries standard identifying metadata for control-plane entities.
+message ResourceMeta {
+  string name = 1 [(mcp.options.v1.field) = {
+    description: "Unique entity name within its scope."
+    min_length: 1
+    max_length: 128
+  }];
+
+  optional string namespace = 2 [(mcp.options.v1.field) = {
+    description: "Namespace owning the resource, omitted for cluster-scoped entities."
+  }];
+
+  map<string, string> labels = 3 [(mcp.options.v1.field) = {
+    description: "Key-value labels attached to the entity."
+  }];
+
+  google.protobuf.Timestamp created_at = 4 [(mcp.options.v1.field) = {
+    description: "UTC creation timestamp."
+    read_only: true
+  }];
+
+  google.protobuf.Timestamp updated_at = 5 [(mcp.options.v1.field) = {
+    description: "UTC timestamp of the last mutation."
+    read_only: true
+  }];
+}
+
+// Condition captures a point-in-time status probe on a node, workload, or release.
+message Condition {
+  string type = 1 [(mcp.options.v1.field) = {
+    description: "Condition type such as Ready, DiskPressure, or Available."
+    examples: [{ string_value: "DiskPressure" }]
+  }];
+
+  bool status = 2 [(mcp.options.v1.field) = {
+    description: "True when the condition currently holds."
+  }];
+
+  string reason = 3 [(mcp.options.v1.field) = {
+    description: "Short machine-readable reason code."
+    examples: [{ string_value: "KubeletHasDiskPressure" }]
+  }];
+
+  string message = 4 [(mcp.options.v1.field) = {
+    description: "Human-readable diagnostic detail."
+  }];
+
+  google.protobuf.Timestamp last_transition_at = 5 [(mcp.options.v1.field) = {
+    description: "Timestamp of the most recent status change."
+  }];
+}
+
+// ResourceQuantities expresses CPU and memory requests or limits.
+message ResourceQuantities {
+  int32 cpu_millicores = 1 [(mcp.options.v1.field) = {
+    description: "CPU allocation in millicores (1000 = 1 vCPU)."
+    examples: [{ number_value: 500 }]
+    minimum: 50
+    maximum: 64000
+  }];
+
+  int32 memory_mib = 2 [(mcp.options.v1.field) = {
+    description: "Memory allocation in MiB."
+    examples: [{ number_value: 1024 }]
+    minimum: 64
+    maximum: 524288
+  }];
+
+  optional int32 gpu_count = 3 [(mcp.options.v1.field) = {
+    description: "Optional number of GPUs requested."
+    minimum: 0
+    maximum: 8
+  }];
+}
+
+// SLOBudget summarizes error-budget health for a critical service.
+message SLOBudget {
+  string service = 1 [(mcp.options.v1.field) = {
+    description: "Service identifier."
+    examples: [{ string_value: "checkout/checkout-api" }]
+  }];
+
+  double target_availability_pct = 2 [(mcp.options.v1.field) = {
+    description: "Target availability percentage over a 30-day rolling window."
+    examples: [{ number_value: 99.95 }]
+    minimum: 90
+    maximum: 100
+  }];
+
+  double current_availability_pct = 3 [(mcp.options.v1.field) = {
+    description: "Observed availability percentage."
+    minimum: 0
+    maximum: 100
+  }];
+
+  double burn_rate_1h = 4 [(mcp.options.v1.field) = {
+    description: "Error budget burn rate multiplier over the last hour (>14.4 triggers page)."
+    minimum: 0
+  }];
+
+  double budget_remaining_pct = 5 [(mcp.options.v1.field) = {
+    description: "Remaining monthly error budget percentage."
+    minimum: 0
+    maximum: 100
+  }];
+}
+
+// AuditEvent records an authenticated control-plane mutation.
+message AuditEvent {
+  string id = 1 [(mcp.options.v1.field) = {
+    description: "Monotonic audit event identifier."
+    examples: [{ string_value: "aud-1001" }]
+  }];
+
+  google.protobuf.Timestamp timestamp = 2 [(mcp.options.v1.field) = {
+    description: "UTC timestamp when the action was recorded."
+  }];
+
+  string actor = 3 [(mcp.options.v1.field) = {
+    description: "Authenticated subject or operator role."
+    examples: [{ string_value: "operator" }]
+  }];
+
+  string action = 4 [(mcp.options.v1.field) = {
+    description: "Control-plane operation name."
+    examples: [{ string_value: "RollbackDeployment" }]
+  }];
+
+  string target = 5 [(mcp.options.v1.field) = {
+    description: "Target resource reference."
+    examples: [{ string_value: "checkout/checkout-api" }]
+  }];
+
+  string summary = 6 [(mcp.options.v1.field) = {
+    description: "Human-readable outcome description."
+  }];
+}

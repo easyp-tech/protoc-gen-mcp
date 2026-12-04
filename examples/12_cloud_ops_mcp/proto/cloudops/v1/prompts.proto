@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package cloudops.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/examples/12_cloud_ops_mcp/proto/cloudops/v1;cloudopsv1";
+
+import "mcp/options/v1/options.proto";
+
+// TriageProductionIncidentPrompt guides structured investigation and mitigation of an active incident.
+message TriageProductionIncidentPrompt {
+  option (mcp.options.v1.prompt) = {
+    name: "triage_production_incident"
+    title: "Triage production incident"
+    description: "Generate a step-by-step triage and remediation plan for a specific incident ID using CloudOps tools and resources."
+  };
+
+  string incident_id = 1 [(mcp.options.v1.field) = {
+    description: "Incident ID to triage (for example, INC-401)."
+    examples: [{ string_value: "INC-401" }]
+  }];
+
+  optional string focus = 2 [(mcp.options.v1.field) = {
+    description: "Optional investigation angle such as logs, rollouts, or node-capacity."
+  }];
+}
+
+// InvestigateDegradedNodePrompt builds a checklist for diagnosing and safely draining a degraded node.
+message InvestigateDegradedNodePrompt {
+  option (mcp.options.v1.prompt) = {
+    name: "investigate_degraded_node"
+    title: "Investigate degraded node"
+    description: "Walk through kubelet conditions, disk pressure events, and safe cordon/drain steps for one node."
+  };
+
+  string node_name = 1 [(mcp.options.v1.field) = {
+    description: "Target cluster node name (for example, gpu-eu-2)."
+    examples: [{ string_value: "gpu-eu-2" }]
+  }];
+
+  optional bool include_eviction_plan = 2 [(mcp.options.v1.field) = {
+    description: "Include explicit cordon, drain, and node replacement steps."
+  }];
+}
+
+// DiagnoseCrashloopWorkloadPrompt walks through root-causing and rolling back a crash-looping deployment.
+message DiagnoseCrashloopWorkloadPrompt {
+  option (mcp.options.v1.prompt) = {
+    name: "diagnose_crashloop_workload"
+    title: "Diagnose crash-looping workload"
+    description: "Inspect container logs, recent rollout revisions, and dependency edges to remediate a CrashLoopBackOff."
+  };
+
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace owning the failing deployment."
+    examples: [{ string_value: "checkout" }]
+  }];
+
+  string workload = 2 [(mcp.options.v1.field) = {
+    description: "Deployment name in CrashLoopBackOff."
+    examples: [{ string_value: "checkout-api" }]
+  }];
+}
+
+// PreparePlatformUpgradePrompt prepares a preflight readiness review before approving a platform release.
+message PreparePlatformUpgradePrompt {
+  option (mcp.options.v1.prompt) = {
+    name: "prepare_platform_upgrade"
+    title: "Prepare platform upgrade"
+    description: "Audit release blockers, active SEV1 incidents, policy guardrails, and maintenance windows before upgrade approval."
+  };
+
+  string target_version = 1 [(mcp.options.v1.field) = {
+    description: "Target platform release version (for example, v1.32.0)."
+    examples: [{ string_value: "v1.32.0" }]
+  }];
+
+  optional string environment = 2 [(mcp.options.v1.field) = {
+    description: "Target environment name (defaults to production)."
+  }];
+}
+
+// DraftPostmortemPrompt drafts a blameless postmortem from an incident's timeline and audit trail.
+message DraftPostmortemPrompt {
+  option (mcp.options.v1.prompt) = {
+    name: "draft_postmortem"
+    title: "Draft incident postmortem"
+    description: "Assemble a blameless postmortem outline from an incident record, root cause, and control-plane audit events."
+  };
+
+  string incident_id = 1 [(mcp.options.v1.field) = {
+    description: "Resolved or mitigated incident ID."
+    examples: [{ string_value: "INC-401" }]
+  }];
+
+  optional string audience = 2 [(mcp.options.v1.field) = {
+    description: "Target audience: engineering, executive, or customer."
+  }];
+}
+
+// RebalanceNodePoolPrompt plans capacity scaling and resource right-sizing for a node pool.
+message RebalanceNodePoolPrompt {
+  option (mcp.options.v1.prompt) = {
+    name: "rebalance_node_pool"
+    title: "Rebalance node pool capacity"
+    description: "Evaluate pool utilization, headroom targets, and workload sizing options before scaling a node pool."
+  };
+
+  optional string node_pool = 1 [(mcp.options.v1.field) = {
+    description: "Node pool name to review (omit to inspect all pools)."
+    examples: [{ string_value: "gpu-inference" }]
+  }];
+
+  optional int32 headroom_percent = 2 [(mcp.options.v1.field) = {
+    description: "Desired spare capacity headroom percentage."
+    examples: [{ number_value: 25 }]
+  }];
+}

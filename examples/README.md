@@ -9,6 +9,7 @@ merged into these ones.
 |---|---|---|
 | [1_helloworld](./1_helloworld) | Go | Minimal quickstart: one RPC, generated bindings, `mcp.Server` wiring. |
 | [11_protobuf_first_mcp](./11_protobuf_first_mcp/README.md) | Go | Full showcase: generated server factory, prompts, raw/UI resources, OAuth and scoped tools. |
+| [12_cloud_ops_mcp](./12_cloud_ops_mcp/README.md) | Go | Large multi-file, multi-service control plane: 9 `.proto` files, 6 services, 44 tools, 9 resources, 6 prompts, graduated OAuth scopes, MCP Apps UI, and live in-memory remediation state. |
 | [5_python_standalone](./5_python_standalone) | Python | Python-only project with `pyproject.toml`, generated dataclass handlers, stdio and an OAuth-protected HTTP mode. |
 | [6_java_standalone](./6_java_standalone) | Java | Gradle project with a generated `lang=java` sidecar, stdio and an OAuth-protected Jetty servlet. |
 | [7_kotlin_standalone](./7_kotlin_standalone) | Kotlin | Gradle project with Java + Kotlin protobuf output and a `lang=kotlin` sidecar, stdio and an OAuth-protected Ktor route. |
@@ -46,6 +47,7 @@ yet; build the TypeScript runtime once before example 8.
 ```bash
 (cd examples/1_helloworld && go run main.go)
 go run ./examples/11_protobuf_first_mcp -transport=http -demo-auth
+go run ./examples/12_cloud_ops_mcp -transport=http -demo-auth
 (cd examples/5_python_standalone && make setup && make run)
 (cd examples/6_java_standalone && gradle --no-daemon installDist && build/install/todo-java-standalone/bin/todo-java-standalone)
 (cd examples/7_kotlin_standalone && gradle --no-daemon installDist && build/install/todo-kotlin-standalone/bin/todo-kotlin-standalone)
