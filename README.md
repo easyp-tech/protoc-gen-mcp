@@ -17,6 +17,60 @@ messages become prompts and resources, and the generated code validates
 ProtoJSON payloads against generated JSON Schema before calling your typed
 handlers. JavaScript projects consume the compiled TypeScript output.
 
+## Why protoc-gen-mcp?
+
+### One `.proto` Contract, Every Package Manager and Consumer
+
+MCP consumers expect servers packaged in their native ecosystem, and backend
+teams run different stacks. Define your tools, prompts, resources, OAuth scopes,
+and MCP Apps UI **once** in `.proto`, then generate idiomatic servers for every
+distribution target with byte-identical tool names, JSON Schemas, ProtoJSON wire
+semantics, URI templates, and OAuth 2.1 `401`/`403 insufficient_scope` behavior:
+
+| Consumer / Ecosystem | Target | Native SDK & Transport | Typical Distribution |
+|---|---|---|---|
+| CLI, DevOps, Kubernetes, single binary | **Go** | `modelcontextprotocol/go-sdk` (stdio + `net/http`) | `go install`, Homebrew, static Docker image |
+| AI / Data tooling, local Python agents | **Python** | `mcp` (`dataclass` or `protobuf`) + ASGI (`uvicorn`) | `uvx` / `pip` (`pyproject.toml` wheel) |
+| Web, Desktop IDEs, Node workflows | **TypeScript / JS** | `@modelcontextprotocol/sdk` + Protobuf-ES (`node:http` / Express) | `npx` / `npm` (`package.json` ESM) |
+| Enterprise JVM services | **Java & Kotlin** | `io.modelcontextprotocol.sdk:mcp` (Servlet 6) / `kotlin-sdk` (Ktor) | Maven / Gradle JAR |
+| Native macOS / iOS apps and daemons | **Swift 6.2** | `modelcontextprotocol/swift-sdk` (Hummingbird / Vapor / NIO) | Swift Package Manager (`Package.swift`) |
+
+### One Source of Truth Across gRPC, REST/OpenAPI, and MCP
+
+If your APIs already live in Protobuf alongside `protoc-gen-go-grpc`,
+`grpc-gateway`, or `protoc-gen-openapiv2`, you do not need a parallel hand-written
+Zod or JSON Schema layer just to expose MCP tools. Contract evolution stays in
+one `.proto` review and lint cycle.
+
+### Measured AI-Agent Build and Evolution Economics
+
+Controlled comparison of building identical MCP servers with an AI coding agent
+using **Native SDKs** (`modelcontextprotocol/go-sdk`, Python `mcp` + ASGI)
+versus **`protoc-gen-mcp v1.1.0`** (`+ protoc-gen-mcp-skill`). Both sides shared
+the same read-only in-memory business store and had to pass the exact same
+external black-box MCP conformance suite (`10/10` passes):
+
+| Scenario | Approach | Uncached Input | Cached Input | Output Tokens | Est. API Cost* | Hand-Maintained LOC | Generated LOC |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **S — 1 tool** (Go) | Native SDK | 58,921 | 373,315 | 9,086 | **$0.37** | **156** | 0 |
+| **S — 1 tool** (Go) | `protoc-gen-mcp` | 132,939 (+126%) | 649,753 (+74%) | **8,734 (-4%)** | $0.63 (+70%) | 159 (`57` proto + `79` Go) | 286 |
+| **M — 6 tools + 4 resources + 2 prompts + MCP Apps + OAuth 2.1** (Go) | Native SDK | 130,734 | 2,180,276 | 39,940 | $1.32 | 948 | 0 |
+| **M — 6 tools + 4 resources + 2 prompts + MCP Apps + OAuth 2.1** (Go) | `protoc-gen-mcp` | **101,436 (-22%)** | **872,048 (-60%)** | **25,066 (-37%)** | **$0.81 (-38%)** | **664 (-30%)** (`297` proto + `302` Go) | 1,624 |
+| **XL — 30 tools (5 services) + 6 resources + 4 prompts + WKT + `oneof` + OAuth roles** (Go) | Native SDK | 258,649 | 1,778,913 | 73,296 | $2.14 | 2,476 | 0 |
+| **XL — 30 tools (5 services) + 6 resources + 4 prompts + WKT + `oneof` + OAuth roles** (Go) | `protoc-gen-mcp` | **161,460 (-38%)** | 1,799,654 (+1%) | **52,375 (-29%)** | **$1.54 (-28%)** | **2,336** (`1,099` proto + **1,187 Go, -52%**) | 6,415 |
+| **Day-2 — Evolve `M` (+2 tools, `dryRun`, new scope) + ship 2nd Python (`pyproject.toml`) server** | Native Go + Py SDK | 168,237 | 1,697,198 | 46,831 | $1.46 | 2,460 (`1,192` Go + `1,246` Py) | 0 |
+| **Day-2 — Evolve `M` (+2 tools, `dryRun`, new scope) + ship 2nd Python (`pyproject.toml`) server** | `protoc-gen-mcp` | **153,660 (-9%)** | 2,177,598 (+28%) | **28,581 (-39%)** | **$1.22 (-17%)** | **1,343 (-45%)** (`379` proto + `352` Go + **`478` Py, -62%**) | 3,097 |
+| **Lifecycle (`M + Day-2`) — Build + evolve + 2nd language** | Native Go + Py SDK | 298,971 | 3,877,474 | 86,771 | $2.78 | 2,460 (`1,192` Go + `1,246` Py) | 0 |
+| **Lifecycle (`M + Day-2`) — Build + evolve + 2nd language** | `protoc-gen-mcp` | **255,096 (-15%)** | **3,049,646 (-21%)** | **53,647 (-38%)** | **$2.03 (-27%)** | **1,343 (-45%)** (`379` proto + `352` Go + **`478` Py, -62%**) | 3,097 |
+
+*\*`Est. API Cost` uses published frontier coding-model API rates of `$3.00 / 1M` uncached input, `$0.15 / 1M` cached input read, and `$15.00 / 1M` output tokens. Under other `1 : 0.05 : 5` tiers (for example `$2 / $0.10 / $10` or `$4 / $0.20 / $20` per 1M), dollar totals scale linearly with identical percentage deltas.*
+
+Takeaways from the measurements:
+- **1-tool scripts do not need codegen:** on `S`, `output_tokens` is already 4% lower (`8,734` vs `9,086`), and the `+$0.26` (`+70%`) cost delta comes solely from reading the skill reference (`~74K` input tokens) for a single trivial tool.
+- **Plain `stdio` servers (without OAuth) get the same core savings once past ~5 tools:** in `XL`, **91.1%** (`2,256` of `2,476` LOC) of the native server is transport-agnostic JSON Schemas, DTOs, `oneof`/WKT validation, resources, and prompts — only `8.9%` (`220` LOC) is OAuth. Offloading those schemas and routers to codegen cuts expensive `output_tokens` by **29–39%** and total API dollar cost by **28–38%** (`M` and `XL`).
+- **Multi-language and Day-2 evolution compounds the gap:** across building `M`, evolving the contract, and shipping a second Python (`pyproject.toml`) package (`M + Day-2`), `protoc-gen-mcp` cuts API cost by **27%** (`$2.03` vs `$2.78`), cuts `output_tokens` by **38%**, and shrinks hand-written Python code by **62%** (`478` vs `1,246` LOC) — with every additional target (`npx`, Maven/Gradle, SwiftPM) reusing the same `.proto`.
+- **Production OAuth parity out of the box when HTTP is enabled:** none of the native agent runs implemented real RS256 JWKS verification (stopping at fixture tokens), whereas every generated `New*MCPHTTPHandler` / `create_*_mcp_http_app` ships production RS256 JWKS verification by default.
+
 ## Supported MCP Primitives
 
 | Primitive | Go | Python | Kotlin | Java | TypeScript | Swift |
@@ -151,7 +205,7 @@ generate:
       out: .
       opts:
         paths: source_relative
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.0.0"]
+    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0"]
       out: .
       opts:
         paths: source_relative
@@ -159,7 +213,7 @@ generate:
     - name: python
       with_imports: true
       out: .
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.0.0"]
+    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0"]
       out: .
       opts:
         lang: python
@@ -172,7 +226,7 @@ generate:
       out: src/generated/main/java
     - name: kotlin # Kotlin only
       out: src/generated/main/kotlin
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.0.0"]
+    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0"]
       out: src/generated/main/java # src/generated/main/kotlin for lang=kotlin
       opts:
         paths: source_relative
@@ -184,14 +238,14 @@ generate:
       opts:
         target: ts
         import_extension: js
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.0.0"]
+    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0"]
       out: src/generated
       opts:
         lang: typescript
-    # Swift, master only until v1.1.0: protoc-gen-swift must be on PATH
+    # Swift: protoc-gen-swift must be on PATH
     - name: swift
       out: Sources/App/Generated
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@master"]
+    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0"]
       out: Sources/App/Generated
       opts:
         paths: source_relative
@@ -386,7 +440,7 @@ func main() {
 ```
 
 The [examples](examples/README.md) show the same wiring for Python, Java,
-Kotlin, TypeScript and Swift (`master`).
+Kotlin, TypeScript and Swift.
 
 ### Go: HTTP, protobuf-defined servers, Apps and OAuth
 
