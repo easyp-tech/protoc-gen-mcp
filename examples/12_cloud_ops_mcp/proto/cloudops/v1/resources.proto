@@ -1,0 +1,141 @@
+syntax = "proto3";
+
+package cloudops.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/examples/12_cloud_ops_mcp/proto/cloudops/v1;cloudopsv1";
+
+import "cloudops/v1/diagnostics.proto";
+import "cloudops/v1/incidents.proto";
+import "cloudops/v1/nodes.proto";
+import "cloudops/v1/policies.proto";
+import "cloudops/v1/releases.proto";
+import "cloudops/v1/workloads.proto";
+import "mcp/options/v1/options.proto";
+
+// ---- Static JSON resources ----
+
+// ClusterStatusResource exposes live aggregated fleet health at a stable URI.
+message ClusterStatusResource {
+  option (mcp.options.v1.resource) = {
+    uri: "cloudops://cluster/status"
+    name: "cluster_status"
+    description: "Live aggregated cluster health, node counts, unhealthy workloads, open incidents, and SLO burn rates."
+    mime_type: "application/json"
+  };
+
+  GetClusterOverviewResponse overview = 1;
+}
+
+// PendingReleasesResource exposes pending platform releases awaiting operator action.
+message PendingReleasesResource {
+  option (mcp.options.v1.resource) = {
+    uri: "cloudops://releases/pending"
+    name: "pending_releases"
+    description: "Current platform version and any releases waiting for preflight approval."
+    mime_type: "application/json"
+  };
+
+  string current_version = 1;
+  repeated PlatformRelease releases = 2;
+}
+
+// GuardrailPoliciesResource exposes active cluster guardrails and maintenance windows.
+message GuardrailPoliciesResource {
+  option (mcp.options.v1.resource) = {
+    uri: "cloudops://policies/guardrails"
+    name: "guardrail_policies"
+    description: "Active admission and operational guardrail policies plus scheduled maintenance windows."
+    mime_type: "application/json"
+  };
+
+  repeated GuardrailPolicy policies = 1;
+  repeated MaintenanceWindow maintenance_windows = 2;
+}
+
+// ---- Templated JSON resources (1-parameter and 2-parameter RFC 6570 URIs) ----
+
+// NodeResource exposes detailed status for a single cluster node.
+message NodeResource {
+  option (mcp.options.v1.resource) = {
+    uri_template: "cloudops://nodes/{name}"
+    name: "node"
+    description: "Detailed node capacity, disk usage, taints, and kubelet conditions addressed by node name."
+    mime_type: "application/json"
+  };
+
+  NodeInfo node = 1;
+}
+
+// WorkloadResource exposes a single namespaced deployment via a two-parameter URI template.
+message WorkloadResource {
+  option (mcp.options.v1.resource) = {
+    uri_template: "cloudops://workloads/{namespace}/{name}"
+    name: "workload"
+    description: "Detailed deployment spec, replica readiness, rollout revision, and recent errors addressed by namespace and name."
+    mime_type: "application/json"
+  };
+
+  DeploymentInfo deployment = 1;
+  repeated RolloutRevision recent_revisions = 2;
+}
+
+// IncidentResource exposes a single incident record and full timeline.
+message IncidentResource {
+  option (mcp.options.v1.resource) = {
+    uri_template: "cloudops://incidents/{id}"
+    name: "incident"
+    description: "Live incident record including severity, affected resources, timeline, and resolution state."
+    mime_type: "application/json"
+  };
+
+  IncidentRecord incident = 1;
+}
+
+// ---- Templated raw text resource (content_field) ----
+
+// WorkloadLogsResource serves raw plain-text container logs for a workload.
+message WorkloadLogsResource {
+  option (mcp.options.v1.resource) = {
+    uri_template: "cloudops://logs/{namespace}/{workload}"
+    name: "workload_logs"
+    description: "Recent plain-text log output for a namespaced workload."
+    mime_type: "text/plain"
+    content_field: "log_output"
+  };
+
+  string log_output = 1;
+}
+
+// ---- Embedded static assets (source_file -> go:embed) ----
+
+// SREPlaybookResource embeds the Markdown operational playbook directly into the binary.
+message SREPlaybookResource {
+  option (mcp.options.v1.resource) = {
+    uri: "cloudops://runbooks/SRE_PLAYBOOK.md"
+    name: "sre_playbook"
+    description: "Standard operating procedures for CrashLoopBackOff triage, node draining, and upgrade gates."
+    mime_type: "text/markdown"
+    source_file: "assets/SRE_PLAYBOOK.md"
+  };
+}
+
+// OpsConsoleAppResource embeds the interactive MCP Apps HTML console UI.
+message OpsConsoleAppResource {
+  option (mcp.options.v1.resource) = {
+    uri: "ui://cloudops/console"
+    name: "ops_console"
+    description: "Interactive MCP Apps HTML console visualizing live cluster overview payloads."
+    mime_type: "text/html;profile=mcp-app"
+    source_file: "assets/console.html"
+    app_ui: {
+      csp: {
+        connect_domains: ["https://mcp.example.com"]
+        resource_domains: ["https://cdn.example.com"]
+      }
+      permissions: {
+        clipboard_write: true
+      }
+      prefers_border: true
+    }
+  };
+}

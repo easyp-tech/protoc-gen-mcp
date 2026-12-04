@@ -1,0 +1,436 @@
+syntax = "proto3";
+
+package cloudops.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/examples/12_cloud_ops_mcp/proto/cloudops/v1;cloudopsv1";
+
+import "cloudops/v1/platform.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "mcp/options/v1/options.proto";
+
+// DiagnosticsAPI exposes read-only fleet observability, log inspection,
+// SLO burn-rate analysis, dependency tracing, and audit history tools.
+service DiagnosticsAPI {
+  option (mcp.options.v1.service) = {
+    namespace: "cloudops_diag"
+    description: "Read-only diagnostics, logs, events, SLO checks, and audit trail tools."
+  };
+
+  // GetClusterOverview returns aggregated fleet health and opens the MCP Apps Ops Console.
+  rpc GetClusterOverview(GetClusterOverviewRequest) returns (GetClusterOverviewResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get cluster overview"
+      description: "Return aggregated health counts for nodes, workloads, open incidents, pending platform releases, and SLO burn rates, linked to the CloudOps Fleet Console UI."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      app_ui: {
+        resource_uri: "ui://cloudops/console"
+        visibility: ["model", "app"]
+      }
+    };
+  }
+
+  // ListNamespaces lists all logical namespaces and their health summaries.
+  rpc ListNamespaces(ListNamespacesRequest) returns (ListNamespacesResponse) {
+    option (mcp.options.v1.method) = {
+      title: "List namespaces"
+      description: "List cluster namespaces with team ownership, quota usage, and aggregate health."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // GetNamespaceSummary returns quota utilization and workload status for one namespace.
+  rpc GetNamespaceSummary(GetNamespaceSummaryRequest) returns (GetNamespaceSummaryResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get namespace summary"
+      description: "Inspect CPU/memory quotas, workload breakdown, and active alerts for a single namespace."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // ListUnhealthyWorkloads returns workloads currently degraded or crash-looping.
+  rpc ListUnhealthyWorkloads(ListUnhealthyWorkloadsRequest) returns (ListUnhealthyWorkloadsResponse) {
+    option (mcp.options.v1.method) = {
+      title: "List unhealthy workloads"
+      description: "Return deployments whose ready replicas are below desired or whose pods are in CrashLoopBackOff."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // GetWorkloadLogs fetches recent container log lines with optional duration and regex filters.
+  rpc GetWorkloadLogs(GetWorkloadLogsRequest) returns (GetWorkloadLogsResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get workload logs"
+      description: "Read recent log lines for a workload with tail_lines, time window, and substring/regex filtering."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // ListClusterEvents returns recent scheduler, kubelet, and rollout events.
+  rpc ListClusterEvents(ListClusterEventsRequest) returns (ListClusterEventsResponse) {
+    option (mcp.options.v1.method) = {
+      title: "List cluster events"
+      description: "Query recent warning and normal cluster events filtered by namespace, involved object, or severity."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // QueryMetricsSnapshot returns point-in-time CPU, memory, latency, and error-rate metrics.
+  rpc QueryMetricsSnapshot(QueryMetricsSnapshotRequest) returns (QueryMetricsSnapshotResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Query metrics snapshot"
+      description: "Retrieve a point-in-time telemetry snapshot for a workload or node."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // CheckSLOBurnRate evaluates 1-hour error budget burn rates across services.
+  rpc CheckSLOBurnRate(CheckSLOBurnRateRequest) returns (CheckSLOBurnRateResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Check SLO burn rate"
+      description: "Evaluate availability SLOs and error-budget burn rates for one or all production services."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // TraceServiceDependency inspects upstream and downstream runtime call edges for a workload.
+  rpc TraceServiceDependency(TraceServiceDependencyRequest) returns (TraceServiceDependencyResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Trace service dependency"
+      description: "Inspect service mesh dependency edges, p99 latencies, and error rates around a target workload."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // ListAuditEvents returns recorded control-plane mutations.
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse) {
+    option (mcp.options.v1.method) = {
+      title: "List audit events"
+      description: "List control-plane audit entries showing who changed cluster state and when."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+}
+
+message NamespaceInfo {
+  string name = 1 [(mcp.options.v1.field) = {
+    description: "Namespace name."
+    examples: [{ string_value: "checkout" }]
+  }];
+
+  string owner_team = 2 [(mcp.options.v1.field) = {
+    description: "Owning engineering team."
+    examples: [{ string_value: "commerce-core" }]
+  }];
+
+  Environment environment = 3;
+  HealthStatus health = 4;
+  int32 workload_count = 5;
+  int32 unhealthy_workload_count = 6;
+  ResourceQuantities quota_limit = 7;
+  ResourceQuantities quota_used = 8;
+}
+
+message UnhealthyWorkloadSummary {
+  string namespace = 1;
+  string name = 2;
+  WorkloadPhase phase = 3;
+  int32 desired_replicas = 4;
+  int32 ready_replicas = 5;
+  int32 restart_count = 6;
+  string current_image = 7;
+  string last_error = 8;
+}
+
+message ClusterEvent {
+  string id = 1;
+  google.protobuf.Timestamp timestamp = 2;
+  string namespace = 3;
+  string involved_object = 4;
+  string kind = 5;
+  string event_type = 6 [(mcp.options.v1.field) = {
+    description: "Event classification such as Warning or Normal."
+    examples: [{ string_value: "Warning" }]
+  }];
+  string reason = 7;
+  string message = 8;
+  int32 count = 9;
+}
+
+message MetricSeriesPoint {
+  string metric_name = 1;
+  double value = 2;
+  string unit = 3;
+  string status = 4;
+}
+
+message DependencyEdge {
+  string source = 1;
+  string target = 2;
+  double requests_per_sec = 3;
+  double error_rate_pct = 4;
+  double p99_latency_ms = 5;
+  HealthStatus health = 6;
+}
+
+message GetClusterOverviewRequest {
+  optional bool include_slo_budgets = 1 [(mcp.options.v1.field) = {
+    description: "Include per-service SLO burn-rate summaries in the overview."
+    default_value: { bool_value: true }
+  }];
+}
+
+message GetClusterOverviewResponse {
+  string cluster = 1;
+  Environment environment = 2;
+  string platform_version = 3;
+  HealthStatus health = 4;
+  int32 total_nodes = 5;
+  int32 ready_nodes = 6;
+  int32 total_workloads = 7;
+  int32 unhealthy_workloads = 8;
+  int32 open_incidents = 9;
+  int32 sev1_incidents = 10;
+  int32 pending_releases = 11;
+  repeated SLOBudget slo_budgets = 12;
+  google.protobuf.Timestamp observed_at = 13;
+}
+
+message ListNamespacesRequest {
+  optional string owner_team = 1 [(mcp.options.v1.field) = {
+    description: "Filter namespaces owned by a specific team."
+  }];
+
+  optional HealthStatus health = 2 [(mcp.options.v1.field) = {
+    description: "Optional health filter."
+  }];
+}
+
+message ListNamespacesResponse {
+  repeated NamespaceInfo namespaces = 1;
+}
+
+message GetNamespaceSummaryRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace name to inspect."
+    examples: [{ string_value: "checkout" }]
+    min_length: 1
+  }];
+}
+
+message GetNamespaceSummaryResponse {
+  NamespaceInfo summary = 1;
+  repeated UnhealthyWorkloadSummary unhealthy_workloads = 2;
+  repeated ClusterEvent recent_warnings = 3;
+}
+
+message ListUnhealthyWorkloadsRequest {
+  optional string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Optional namespace filter; omit to scan the entire cluster."
+    examples: [{ string_value: "checkout" }]
+  }];
+
+  optional bool include_paused = 2 [(mcp.options.v1.field) = {
+    description: "Include deployments whose rollouts are manually paused."
+    default_value: { bool_value: false }
+  }];
+}
+
+message ListUnhealthyWorkloadsResponse {
+  repeated UnhealthyWorkloadSummary workloads = 1;
+}
+
+message GetWorkloadLogsRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Namespace containing the workload."
+    examples: [{ string_value: "checkout" }]
+    min_length: 1
+  }];
+
+  string workload = 2 [(mcp.options.v1.field) = {
+    description: "Deployment or workload name."
+    examples: [{ string_value: "checkout-api" }]
+    min_length: 1
+  }];
+
+  optional int32 tail_lines = 3 [(mcp.options.v1.field) = {
+    description: "Maximum number of trailing log lines to return."
+    default_value: { number_value: 100 }
+    examples: [{ number_value: 50 }]
+    minimum: 1
+    maximum: 500
+  }];
+
+  optional google.protobuf.Duration since = 4 [(mcp.options.v1.field) = {
+    description: "Only return logs newer than this relative duration (e.g. 300s)."
+  }];
+
+  optional string grep = 5 [(mcp.options.v1.field) = {
+    description: "Case-insensitive substring filter applied to log lines."
+    examples: [{ string_value: "ERROR" }]
+  }];
+}
+
+message GetWorkloadLogsResponse {
+  string namespace = 1;
+  string workload = 2;
+  string active_image = 3;
+  repeated string lines = 4;
+  bool truncated = 5;
+}
+
+message ListClusterEventsRequest {
+  optional string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Filter events by namespace."
+  }];
+
+  optional string involved_object = 2 [(mcp.options.v1.field) = {
+    description: "Filter events referencing a node or workload name."
+    examples: [{ string_value: "gpu-eu-2" }]
+  }];
+
+  optional bool warnings_only = 3 [(mcp.options.v1.field) = {
+    description: "When true, return only Warning events."
+    default_value: { bool_value: false }
+  }];
+
+  optional int32 limit = 4 [(mcp.options.v1.field) = {
+    description: "Maximum number of events to return."
+    default_value: { number_value: 50 }
+    minimum: 1
+    maximum: 200
+  }];
+}
+
+message ListClusterEventsResponse {
+  repeated ClusterEvent events = 1;
+}
+
+message QueryMetricsSnapshotRequest {
+  string target = 1 [(mcp.options.v1.field) = {
+    description: "Node name (e.g. gpu-eu-2) or namespaced workload (e.g. checkout/checkout-api)."
+    examples: [{ string_value: "checkout/checkout-api" }]
+    min_length: 1
+  }];
+
+  optional google.protobuf.Duration window = 2 [(mcp.options.v1.field) = {
+    description: "Aggregation window duration."
+  }];
+}
+
+message QueryMetricsSnapshotResponse {
+  string target = 1;
+  google.protobuf.Timestamp collected_at = 2;
+  repeated MetricSeriesPoint metrics = 3;
+}
+
+message CheckSLOBurnRateRequest {
+  optional string service = 1 [(mcp.options.v1.field) = {
+    description: "Optional service name (namespace/workload); omit for all tracked SLOs."
+    examples: [{ string_value: "checkout/checkout-api" }]
+  }];
+
+  optional double min_burn_rate = 2 [(mcp.options.v1.field) = {
+    description: "Return only services with 1h burn rate >= this threshold."
+    minimum: 0
+  }];
+}
+
+message CheckSLOBurnRateResponse {
+  repeated SLOBudget budgets = 1;
+  bool paging_alert_active = 2;
+}
+
+message TraceServiceDependencyRequest {
+  string namespace = 1 [(mcp.options.v1.field) = {
+    description: "Target workload namespace."
+    examples: [{ string_value: "checkout" }]
+    min_length: 1
+  }];
+
+  string workload = 2 [(mcp.options.v1.field) = {
+    description: "Target workload name."
+    examples: [{ string_value: "checkout-api" }]
+    min_length: 1
+  }];
+
+  optional int32 depth = 3 [(mcp.options.v1.field) = {
+    description: "Graph traversal hop depth."
+    default_value: { number_value: 2 }
+    minimum: 1
+    maximum: 4
+  }];
+}
+
+message TraceServiceDependencyResponse {
+  string root_service = 1;
+  repeated DependencyEdge upstream = 2;
+  repeated DependencyEdge downstream = 3;
+}
+
+message ListAuditEventsRequest {
+  optional string actor = 1 [(mcp.options.v1.field) = {
+    description: "Filter audit events by actor."
+  }];
+
+  optional string action = 2 [(mcp.options.v1.field) = {
+    description: "Filter audit events by operation name."
+  }];
+
+  optional PageRequest page = 3;
+}
+
+message ListAuditEventsResponse {
+  repeated AuditEvent events = 1;
+  PageInfo page_info = 2;
+}

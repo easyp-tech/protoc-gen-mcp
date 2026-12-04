@@ -1,0 +1,270 @@
+syntax = "proto3";
+
+package cloudops.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/examples/12_cloud_ops_mcp/proto/cloudops/v1;cloudopsv1";
+
+import "cloudops/v1/platform.proto";
+import "google/protobuf/timestamp.proto";
+import "mcp/options/v1/options.proto";
+
+// IncidentsAPI manages incident declaration, timeline tracking, on-call routing,
+// and resolution workflows.
+service IncidentsAPI {
+  option (mcp.options.v1.service) = {
+    namespace: "cloudops_incidents"
+    description: "Incident response, timeline updates, on-call roster, and resolution tools."
+  };
+
+  // ListIncidents lists operational incidents filtered by state or severity.
+  rpc ListIncidents(ListIncidentsRequest) returns (ListIncidentsResponse) {
+    option (mcp.options.v1.method) = {
+      title: "List incidents"
+      description: "List active and resolved incidents with severity, affected services, and commander."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // GetIncident returns full timeline entries and impact details for a single incident.
+  rpc GetIncident(GetIncidentRequest) returns (GetIncidentResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get incident"
+      description: "Fetch full details, affected resources, and chronological timeline for one incident."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // GetOnCallRoster returns current primary and secondary on-call responders per escalation team.
+  rpc GetOnCallRoster(GetOnCallRosterRequest) returns (GetOnCallRosterResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get on-call roster"
+      description: "Retrieve active primary and backup SRE/service on-call responders."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // DeclareIncident opens a new tracked production incident.
+  rpc DeclareIncident(DeclareIncidentRequest) returns (DeclareIncidentResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Declare incident"
+      description: "Open a new incident record with severity, impacted services, and initial summary."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: false
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:incidents:write"]
+    };
+  }
+
+  // AddIncidentNote appends an investigation or mitigation update to an incident timeline.
+  rpc AddIncidentNote(AddIncidentNoteRequest) returns (AddIncidentNoteResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Add incident note"
+      description: "Append a timestamped note to an incident timeline and optionally transition its state."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: false
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:incidents:write"]
+    };
+  }
+
+  // ResolveIncident marks an incident resolved with root cause and remediation summary.
+  rpc ResolveIncident(ResolveIncidentRequest) returns (ResolveIncidentResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Resolve incident"
+      description: "Transition an active incident to RESOLVED with root cause and resolution notes."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:incidents:write"]
+    };
+  }
+}
+
+message IncidentTimelineEntry {
+  google.protobuf.Timestamp timestamp = 1;
+  string author = 2;
+  string message = 3;
+}
+
+message IncidentRecord {
+  string id = 1 [(mcp.options.v1.field) = {
+    description: "Incident identifier."
+    examples: [{ string_value: "INC-401" }]
+  }];
+
+  string title = 2;
+  string summary = 3;
+  Severity severity = 4;
+  IncidentState state = 5;
+  string commander = 6;
+  repeated string affected_services = 7;
+  repeated string affected_nodes = 8;
+  google.protobuf.Timestamp opened_at = 9;
+  optional google.protobuf.Timestamp resolved_at = 10;
+  optional string root_cause = 11;
+  optional string resolution_summary = 12;
+  repeated IncidentTimelineEntry timeline = 13;
+}
+
+message OnCallResponder {
+  string team = 1;
+  string primary_engineer = 2;
+  string secondary_engineer = 3;
+  string escalation_channel = 4;
+  google.protobuf.Timestamp shift_ends_at = 5;
+}
+
+message ListIncidentsRequest {
+  optional IncidentState state = 1 [(mcp.options.v1.field) = {
+    description: "Filter by incident lifecycle state."
+  }];
+
+  optional Severity severity = 2 [(mcp.options.v1.field) = {
+    description: "Filter by incident severity."
+  }];
+
+  optional bool open_only = 3 [(mcp.options.v1.field) = {
+    description: "When true, exclude resolved incidents."
+    default_value: { bool_value: false }
+  }];
+}
+
+message ListIncidentsResponse {
+  repeated IncidentRecord incidents = 1;
+}
+
+message GetIncidentRequest {
+  string id = 1 [(mcp.options.v1.field) = {
+    description: "Incident ID to fetch."
+    examples: [{ string_value: "INC-401" }]
+    min_length: 1
+  }];
+}
+
+message GetIncidentResponse {
+  IncidentRecord incident = 1;
+}
+
+message GetOnCallRosterRequest {
+  optional string team = 1 [(mcp.options.v1.field) = {
+    description: "Optional team name filter."
+    examples: [{ string_value: "platform-sre" }]
+  }];
+}
+
+message GetOnCallRosterResponse {
+  repeated OnCallResponder responders = 1;
+}
+
+message DeclareIncidentRequest {
+  option (mcp.options.v1.message) = {
+    title: "Declare Incident Request"
+    description: "Input payload for declaring a new production incident."
+    examples: [{
+      properties: [
+        { key: "title" value: { string_value: "Elevated 5xx errors on search-gateway" } },
+        { key: "summary" value: { string_value: "Error rate crossed 4% across eu-central-1a after cache flush." } },
+        { key: "severity" value: { string_value: "SEVERITY_SEV2" } },
+        { key: "affectedServices" value: { array_value: { items: [{ string_value: "search/search-gateway" }] } } }
+      ]
+    }]
+  };
+
+  string title = 1 [(mcp.options.v1.field) = {
+    description: "Short incident headline."
+    min_length: 5
+    max_length: 160
+  }];
+
+  string summary = 2 [(mcp.options.v1.field) = {
+    description: "Initial impact and symptom description."
+    min_length: 5
+  }];
+
+  Severity severity = 3;
+
+  repeated string affected_services = 4 [(mcp.options.v1.field) = {
+    description: "Impacted workload identifiers (namespace/name)."
+    unique_items: true
+  }];
+
+  repeated string affected_nodes = 5 [(mcp.options.v1.field) = {
+    description: "Optional impacted cluster node names."
+    unique_items: true
+  }];
+
+  optional string commander = 6 [(mcp.options.v1.field) = {
+    description: "Incident commander handle; defaults to on-call SRE."
+  }];
+}
+
+message DeclareIncidentResponse {
+  IncidentRecord incident = 1;
+}
+
+message AddIncidentNoteRequest {
+  string id = 1 [(mcp.options.v1.field) = {
+    description: "Incident ID."
+    examples: [{ string_value: "INC-401" }]
+    min_length: 1
+  }];
+
+  string message = 2 [(mcp.options.v1.field) = {
+    description: "Timeline update text."
+    min_length: 3
+  }];
+
+  optional IncidentState new_state = 3 [(mcp.options.v1.field) = {
+    description: "Optional state transition (for example, INCIDENT_STATE_MITIGATED)."
+  }];
+}
+
+message AddIncidentNoteResponse {
+  IncidentRecord incident = 1;
+}
+
+message ResolveIncidentRequest {
+  string id = 1 [(mcp.options.v1.field) = {
+    description: "Incident ID to resolve."
+    examples: [{ string_value: "INC-401" }]
+    min_length: 1
+  }];
+
+  string root_cause = 2 [(mcp.options.v1.field) = {
+    description: "Identified root cause of the incident."
+    min_length: 5
+  }];
+
+  string resolution_summary = 3 [(mcp.options.v1.field) = {
+    description: "Mitigation and verification summary."
+    min_length: 5
+  }];
+}
+
+message ResolveIncidentResponse {
+  IncidentRecord incident = 1;
+}

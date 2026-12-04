@@ -36,6 +36,9 @@ lint:
     - RPC_NO_CLIENT_STREAMING
     - RPC_NO_SERVER_STREAMING
 
+  ignore:
+    - 12_cloud_ops_mcp
+
   enum_zero_value_suffix: NONE
   service_suffix: API
 

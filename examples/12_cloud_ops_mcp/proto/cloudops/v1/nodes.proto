@@ -1,0 +1,394 @@
+syntax = "proto3";
+
+package cloudops.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/examples/12_cloud_ops_mcp/proto/cloudops/v1;cloudopsv1";
+
+import "cloudops/v1/platform.proto";
+import "google/protobuf/duration.proto";
+import "mcp/options/v1/options.proto";
+
+// NodesAPI manages cluster compute nodes and autoscaling node pools.
+service NodesAPI {
+  option (mcp.options.v1.service) = {
+    namespace: "cloudops_nodes"
+    description: "Node and node-pool inventory, scaling, cordon/drain, tainting, and replacement tools."
+  };
+
+  // ListNodes lists cluster nodes with optional pool, role, and health filters.
+  rpc ListNodes(ListNodesRequest) returns (ListNodesResponse) {
+    option (mcp.options.v1.method) = {
+      title: "List nodes"
+      description: "List cluster nodes with readiness, schedulability, pool membership, and resource utilization."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // GetNode returns detailed conditions, taints, capacity, and scheduled workloads for one node.
+  rpc GetNode(GetNodeRequest) returns (GetNodeResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get node"
+      description: "Fetch detailed hardware capacity, kubelet conditions, taints, and hosted pods for a single node."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // ListNodePools lists configured node pools and their autoscaling bounds.
+  rpc ListNodePools(ListNodePoolsRequest) returns (ListNodePoolsResponse) {
+    option (mcp.options.v1.method) = {
+      title: "List node pools"
+      description: "List node pools with instance types, min/max scaling bounds, and ready node counts."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // GetNodePool returns full details and member node names for one node pool.
+  rpc GetNodePool(GetNodePoolRequest) returns (GetNodePoolResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get node pool"
+      description: "Inspect configuration, capacity profile, and member nodes of a specific node pool."
+      annotations: {
+        read_only_hint: true
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // ScaleNodePool adjusts the desired node count of a node pool within configured bounds.
+  rpc ScaleNodePool(ScaleNodePoolRequest) returns (ScaleNodePoolResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Scale node pool"
+      description: "Change the desired replica count of a node pool, provisioning or removing nodes in memory."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:nodes:write"]
+    };
+  }
+
+  // CordonNode marks a node unschedulable without evicting existing workloads.
+  rpc CordonNode(CordonNodeRequest) returns (CordonNodeResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Cordon node"
+      description: "Mark a node unschedulable so new pods are not placed on it."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:nodes:write"]
+    };
+  }
+
+  // UncordonNode re-enables scheduling on a previously cordoned node.
+  rpc UncordonNode(UncordonNodeRequest) returns (UncordonNodeResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Uncordon node"
+      description: "Mark a cordoned node schedulable again."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:nodes:write"]
+    };
+  }
+
+  // DrainNode cordons a node and evicts non-DaemonSet workloads safely.
+  rpc DrainNode(DrainNodeRequest) returns (DrainNodeResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Drain node"
+      description: "Cordon a node and evict hosted workloads onto healthy nodes, mitigating node-local pressure."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: true
+        idempotent_hint: false
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:nodes:write"]
+    };
+  }
+
+  // SetNodeTaint adds or updates a scheduling taint on a cluster node.
+  rpc SetNodeTaint(SetNodeTaintRequest) returns (SetNodeTaintResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Set node taint"
+      description: "Apply or remove a scheduling taint on a node to isolate dedicated workloads."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: false
+        idempotent_hint: true
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:nodes:write"]
+    };
+  }
+
+  // ReplaceNode drains and provisions a fresh replacement instance for a degraded node.
+  rpc ReplaceNode(ReplaceNodeRequest) returns (ReplaceNodeResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Replace node"
+      description: "Decommission a degraded node and provision a healthy replacement in the same node pool."
+      annotations: {
+        read_only_hint: false
+        destructive_hint: true
+        idempotent_hint: false
+        open_world_hint: false
+      }
+      required_scopes: ["cloudops:nodes:write"]
+    };
+  }
+}
+
+message NodeTaint {
+  string key = 1 [(mcp.options.v1.field) = {
+    description: "Taint key."
+    examples: [{ string_value: "nvidia.com/gpu" }]
+    min_length: 1
+  }];
+
+  optional string value = 2 [(mcp.options.v1.field) = {
+    description: "Optional taint value."
+    examples: [{ string_value: "present" }]
+  }];
+
+  string effect = 3 [(mcp.options.v1.field) = {
+    description: "Taint effect: NoSchedule, PreferNoSchedule, or NoExecute."
+    examples: [{ string_value: "NoSchedule" }]
+    pattern: "^(NoSchedule|PreferNoSchedule|NoExecute)$"
+  }];
+}
+
+message NodeInfo {
+  ResourceMeta meta = 1;
+  string pool_name = 2;
+  string zone = 3;
+  string instance_type = 4;
+  string internal_ip = 5 [(mcp.options.v1.field) = {
+    description: "Private IPv4 address of the node."
+    format: "ipv4"
+  }];
+  string kubelet_version = 6;
+  NodeRole role = 7;
+  HealthStatus health = 8;
+  bool unschedulable = 9;
+  bool drained = 10;
+  ResourceQuantities capacity = 11;
+  ResourceQuantities allocated = 12;
+  double disk_usage_pct = 13;
+  repeated NodeTaint taints = 14;
+  repeated Condition conditions = 15;
+  repeated string hosted_workloads = 16;
+}
+
+message NodePoolInfo {
+  string name = 1;
+  NodeRole role = 2;
+  string instance_type = 3;
+  repeated string zones = 4;
+  int32 min_nodes = 5;
+  int32 max_nodes = 6;
+  int32 desired_nodes = 7;
+  int32 ready_nodes = 8;
+  HealthStatus health = 9;
+  repeated string node_names = 10;
+}
+
+message ListNodesRequest {
+  optional string pool_name = 1 [(mcp.options.v1.field) = {
+    description: "Filter nodes belonging to a specific pool."
+    examples: [{ string_value: "gpu-inference" }]
+  }];
+
+  optional NodeRole role = 2 [(mcp.options.v1.field) = {
+    description: "Filter nodes by scheduling role."
+  }];
+
+  optional HealthStatus health = 3 [(mcp.options.v1.field) = {
+    description: "Filter nodes by health state."
+  }];
+
+  optional bool unschedulable_only = 4 [(mcp.options.v1.field) = {
+    description: "Return only cordoned/unschedulable nodes."
+    default_value: { bool_value: false }
+  }];
+}
+
+message ListNodesResponse {
+  repeated NodeInfo nodes = 1;
+}
+
+message GetNodeRequest {
+  string name = 1 [(mcp.options.v1.field) = {
+    description: "Exact cluster node name."
+    examples: [{ string_value: "gpu-eu-2" }]
+    min_length: 1
+  }];
+}
+
+message GetNodeResponse {
+  NodeInfo node = 1;
+}
+
+message ListNodePoolsRequest {
+  optional NodeRole role = 1 [(mcp.options.v1.field) = {
+    description: "Optional role filter."
+  }];
+}
+
+message ListNodePoolsResponse {
+  repeated NodePoolInfo pools = 1;
+}
+
+message GetNodePoolRequest {
+  string name = 1 [(mcp.options.v1.field) = {
+    description: "Node pool name."
+    examples: [{ string_value: "general-amd64" }]
+    min_length: 1
+  }];
+}
+
+message GetNodePoolResponse {
+  NodePoolInfo pool = 1;
+  repeated NodeInfo nodes = 2;
+}
+
+message ScaleNodePoolRequest {
+  string pool_name = 1 [(mcp.options.v1.field) = {
+    description: "Target node pool name."
+    examples: [{ string_value: "general-amd64" }]
+    min_length: 1
+  }];
+
+  int32 desired_nodes = 2 [(mcp.options.v1.field) = {
+    description: "New desired node count within the pool's min/max bounds."
+    examples: [{ number_value: 3 }]
+    minimum: 1
+    maximum: 50
+  }];
+
+  optional string reason = 3 [(mcp.options.v1.field) = {
+    description: "Audit reason for the scaling action."
+  }];
+}
+
+message ScaleNodePoolResponse {
+  NodePoolInfo pool = 1;
+  int32 previous_desired = 2;
+}
+
+message CordonNodeRequest {
+  string name = 1 [(mcp.options.v1.field) = {
+    description: "Node name to cordon."
+    examples: [{ string_value: "gpu-eu-2" }]
+    min_length: 1
+  }];
+
+  optional string reason = 2 [(mcp.options.v1.field) = {
+    description: "Operational reason recorded in audit logs."
+  }];
+}
+
+message CordonNodeResponse {
+  NodeInfo node = 1;
+}
+
+message UncordonNodeRequest {
+  string name = 1 [(mcp.options.v1.field) = {
+    description: "Node name to uncordon."
+    examples: [{ string_value: "gpu-eu-2" }]
+    min_length: 1
+  }];
+}
+
+message UncordonNodeResponse {
+  NodeInfo node = 1;
+}
+
+message DrainNodeRequest {
+  string name = 1 [(mcp.options.v1.field) = {
+    description: "Node name to drain."
+    examples: [{ string_value: "gpu-eu-2" }]
+    min_length: 1
+  }];
+
+  optional bool ignore_daemonsets = 2 [(mcp.options.v1.field) = {
+    description: "Ignore DaemonSet-managed system pods during eviction."
+    default_value: { bool_value: true }
+  }];
+
+  optional bool force = 3 [(mcp.options.v1.field) = {
+    description: "Force eviction even if pods lack a controller."
+    default_value: { bool_value: false }
+  }];
+
+  optional google.protobuf.Duration grace_period = 4 [(mcp.options.v1.field) = {
+    description: "Graceful termination period for evicted pods."
+  }];
+}
+
+message DrainNodeResponse {
+  NodeInfo node = 1;
+  repeated string evicted_workloads = 2;
+}
+
+message SetNodeTaintRequest {
+  string name = 1 [(mcp.options.v1.field) = {
+    description: "Target node name."
+    examples: [{ string_value: "gpu-eu-1" }]
+    min_length: 1
+  }];
+
+  NodeTaint taint = 2;
+
+  optional bool remove = 3 [(mcp.options.v1.field) = {
+    description: "When true, remove any taint matching key and effect."
+    default_value: { bool_value: false }
+  }];
+}
+
+message SetNodeTaintResponse {
+  NodeInfo node = 1;
+}
+
+message ReplaceNodeRequest {
+  string name = 1 [(mcp.options.v1.field) = {
+    description: "Degraded node name to replace."
+    examples: [{ string_value: "gpu-eu-2" }]
+    min_length: 1
+  }];
+
+  string reason = 2 [(mcp.options.v1.field) = {
+    description: "Mandatory reason for replacing the instance."
+    examples: [{ string_value: "Persistent DiskPressure on NVMe root volume" }]
+    min_length: 5
+  }];
+}
+
+message ReplaceNodeResponse {
+  string decommissioned_node = 1;
+  NodeInfo replacement_node = 2;
+  repeated string migrated_workloads = 3;
+}
