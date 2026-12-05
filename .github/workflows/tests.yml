@@ -164,6 +164,9 @@ jobs:
       - name: Run tests
         run: go test ./...
 
+      - name: Validate install script
+        run: sh scripts/check-install.sh
+
   coverage:
     name: Library coverage
     runs-on: ubuntu-latest
