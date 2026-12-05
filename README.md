@@ -108,13 +108,21 @@ for Java, `io.modelcontextprotocol:kotlin-sdk-server` for Kotlin, and
 
 The latest release is
 [v1.1.0](https://github.com/easyp-tech/protoc-gen-mcp/releases/tag/v1.1.0).
-Install the plugin with Go 1.26+:
+Install the prebuilt binary with SHA-256 checksum verification (Linux, macOS, and CI/CD):
+
+```bash
+curl -fsSL https://easyp.tech/install-mcp.sh | sh
+# or pin a release and destination directory:
+curl -fsSL https://easyp.tech/install-mcp.sh | sh -s -- -b /usr/local/bin v1.1.0
+```
+
+Or build from source with Go 1.26+:
 
 ```bash
 go install github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0
 ```
 
-or download a prebuilt binary from the release:
+Prebuilt archives are also published on the release page:
 `protoc-gen-mcp-<version>-<os>-<arch>.tar.gz` for `linux` and `darwin`
 and `protoc-gen-mcp-<version>-windows-<arch>.zip`, each for `amd64` and
 `arm64`, plus `protoc-gen-mcp-<version>-checksums.txt`. Put
