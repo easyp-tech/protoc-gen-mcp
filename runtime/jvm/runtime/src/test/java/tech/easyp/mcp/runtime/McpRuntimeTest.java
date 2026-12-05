@@ -41,7 +41,19 @@ class McpRuntimeTest {
 
   @Test
   void gencodeVersionMismatchFails() {
+    McpRuntime.checkGencodeVersion(McpRuntime.MIN_GENCODE_VERSION);
     McpRuntime.checkGencodeVersion(McpRuntime.GENCODE_VERSION);
+    assertThrows(IllegalStateException.class, () -> McpRuntime.checkGencodeVersion(McpRuntime.MIN_GENCODE_VERSION - 1));
     assertThrows(IllegalStateException.class, () -> McpRuntime.checkGencodeVersion(McpRuntime.GENCODE_VERSION + 1));
+  }
+
+  @Test
+  void configuredServerStoresTitleAndInstructions() {
+    McpRuntime.ServerToolRegistry registry = new McpRuntime.ServerToolRegistry();
+    registry.configureServer("demo", "v1.2.0", true, "Demo Title", "Read carefully.");
+    assertEquals("Demo Title", registry.implementation().title());
+    assertEquals("Read carefully.", registry.instructions());
+    McpRuntime.MediaField mf = new McpRuntime.MediaField("image", "image", "image", null, "mime_type");
+    assertEquals("mime_type", mf.mimeTypeField());
   }
 }

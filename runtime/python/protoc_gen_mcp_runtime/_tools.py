@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import weakref
 from dataclasses import dataclass
@@ -17,6 +18,17 @@ from google.protobuf import json_format
 from ._util import maybe_await, message_to_json
 
 ToolRequestContext = mcp.server.session.ServerSession
+
+
+@dataclass(frozen=True)
+class MediaField:
+    """Top-level response bytes or repeated bytes field projected as MCP media content."""
+
+    proto_name: str
+    json_name: str
+    kind: str
+    mime_type: str = ""
+    mime_type_field: str = ""
 
 
 @dataclass(frozen=True)
@@ -38,6 +50,7 @@ class RegisteredTool:
     execution: dict[str, Any] | None = None
     meta: dict[str, Any] | None = None
     required_scopes: tuple[str, ...] = ()
+    media_fields: tuple[MediaField, ...] = ()
 
 
 class ToolRegistry:
@@ -231,15 +244,79 @@ async def dispatch_call(
         return tool_error_result(str(error))
     try:
         response_pb = tool.response_type() if response is None else tool.to_pb(response)
-        payload = json.loads(message_to_json(response_pb))
     except Exception as error:
         raise RuntimeError(f"mcpruntime: marshal output for tool {name!r}: {error}") from error
+    media_blocks: list[mcp.types.ImageContent | mcp.types.AudioContent] = []
+    if tool.media_fields:
+        media_blocks, media_error = _extract_media_content(name, response_pb, tool.media_fields)
+        if media_error is not None:
+            return tool_error_result(media_error)
+        try:
+            copy_pb = tool.response_type()
+            copy_pb.CopyFrom(response_pb)
+            for mf in tool.media_fields:
+                copy_pb.ClearField(mf.proto_name)
+            payload = json.loads(message_to_json(copy_pb))
+            for mf in tool.media_fields:
+                payload.pop(mf.json_name, None)
+        except Exception as error:
+            raise RuntimeError(f"mcpruntime: marshal output for tool {name!r}: {error}") from error
+    else:
+        try:
+            payload = json.loads(message_to_json(response_pb))
+        except Exception as error:
+            raise RuntimeError(f"mcpruntime: marshal output for tool {name!r}: {error}") from error
     text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
     try:
         jsonschema.validate(payload, json.loads(tool.output_schema_json))
     except jsonschema.ValidationError as error:
         raise RuntimeError(f"mcpruntime: validate output for tool {name!r}: {error}") from error
+    content: list[Any] = [mcp.types.TextContent(type="text", text=text), *media_blocks]
     return mcp.types.CallToolResult(
-        content=[mcp.types.TextContent(type="text", text=text)],
+        content=content,
         structuredContent=payload,
     )
+
+
+def _extract_media_content(
+    tool_name: str,
+    response_pb: Any,
+    media_fields: tuple[MediaField, ...],
+) -> tuple[list[mcp.types.ImageContent | mcp.types.AudioContent], str | None]:
+    blocks: list[mcp.types.ImageContent | mcp.types.AudioContent] = []
+    descriptor = response_pb.DESCRIPTOR
+    for mf in media_fields:
+        field_desc = descriptor.fields_by_name.get(mf.proto_name)
+        if field_desc is None:
+            raise RuntimeError(f"mcpruntime: tool {tool_name!r} media field {mf.proto_name!r} not found")
+        raw_value = getattr(response_pb, mf.proto_name)
+        blobs: list[bytes] = []
+        if field_desc.is_repeated:
+            for item in raw_value:
+                if item:
+                    blobs.append(bytes(item))
+        elif raw_value:
+            blobs.append(bytes(raw_value))
+        if not blobs:
+            continue
+        mime_type = mf.mime_type.strip()
+        if mf.mime_type_field:
+            if mf.mime_type_field not in descriptor.fields_by_name:
+                raise RuntimeError(
+                    f"mcpruntime: tool {tool_name!r} mime_type_field {mf.mime_type_field!r} not found"
+                )
+            mime_type = str(getattr(response_pb, mf.mime_type_field, "")).strip()
+            if not mime_type:
+                return (
+                    [],
+                    f"tool {tool_name!r}: media field {mf.proto_name!r} has non-empty data but {mf.mime_type_field!r} is empty",
+                )
+        for blob in blobs:
+            encoded = base64.b64encode(blob).decode("ascii")
+            if mf.kind == "image":
+                blocks.append(mcp.types.ImageContent(type="image", data=encoded, mimeType=mime_type))
+            elif mf.kind == "audio":
+                blocks.append(mcp.types.AudioContent(type="audio", data=encoded, mimeType=mime_type))
+            else:
+                raise RuntimeError(f"mcpruntime: tool {tool_name!r} unsupported media kind {mf.kind!r}")
+    return blocks, None

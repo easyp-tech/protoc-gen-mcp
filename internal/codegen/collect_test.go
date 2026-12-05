@@ -172,6 +172,14 @@ func newResourcesProtogenPlugin(t *testing.T) *protogen.Plugin {
 	})
 }
 
+func newMediaProtogenPlugin(t *testing.T) *protogen.Plugin {
+	t.Helper()
+
+	return newCompiledProtogenPlugin(t, []string{"internal/testproto/media/v1/media.proto"}, &protocompile.SourceResolver{
+		ImportPaths: []string{repoRoot(t)},
+	})
+}
+
 func TestCollectFileModel_Resources(t *testing.T) {
 	plugin := newResourcesProtogenPlugin(t)
 	file := plugin.FilesByPath["internal/testproto/resources/v1/resources.proto"]

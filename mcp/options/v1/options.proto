@@ -307,6 +307,48 @@ message FieldOptions {
   // Example:
   //   string id = 1 [(mcp.options.v1.field) = { read_only: true }];
   bool read_only = 40;
+
+  // content marks a top-level tool response bytes or repeated bytes field
+  // as MCP media content (ImageContent or AudioContent) instead of a base64
+  // string inside ProtoJSON. Annotated fields are excluded from outputSchema,
+  // structuredContent, and the JSON text content block.
+  //
+  // Example:
+  //   bytes image = 3 [(mcp.options.v1.field).content = {
+  //     kind: CONTENT_KIND_IMAGE
+  //     mime_type_field: "mime_type"
+  //   }];
+  ContentOptions content = 50;
+}
+
+// ContentKind selects the MCP media content block emitted for a bytes field.
+enum ContentKind {
+  // Unspecified content kind; rejected when ContentOptions is set.
+  CONTENT_KIND_NONE = 0;
+
+  // Emits an MCP ImageContent block with base64-encoded image bytes.
+  CONTENT_KIND_IMAGE = 1;
+
+  // Emits an MCP AudioContent block with base64-encoded audio bytes.
+  CONTENT_KIND_AUDIO = 2;
+}
+
+// ContentOptions marks a top-level tool response bytes or repeated bytes field
+// to be returned as MCP media content blocks instead of base64 inside ProtoJSON.
+//
+// Exactly one of `mime_type` or `mime_type_field` must be set.
+message ContentOptions {
+  // Media block kind (CONTENT_KIND_IMAGE or CONTENT_KIND_AUDIO).
+  ContentKind kind = 1;
+
+  // Static MIME type (for example, "image/jpeg" or "audio/wav").
+  // Mutually exclusive with mime_type_field.
+  string mime_type = 2;
+
+  // Protobuf field name (not JSON name) of a singular string field on the same
+  // response message providing the MIME type at runtime.
+  // Mutually exclusive with mime_type.
+  string mime_type_field = 3;
 }
 
 // ExampleValue represents a typed JSON value for examples and defaults
@@ -917,6 +959,15 @@ message ServerConfig {
   AppsConfig apps = 3;
   // OAuth protected-resource and token-verification configuration.
   OAuthConfig oauth = 4;
+  // Human-readable server title reported in Implementation.title during MCP initialization.
+  string title = 5;
+  // Optional server usage instructions returned during MCP initialization.
+  // Mutually exclusive with instructions_file.
+  string instructions = 6;
+  // Relative path to a UTF-8 file embedded as server instructions.
+  // Mutually exclusive with instructions; follows the same path rules as ResourceOptions.source_file.
+  // Go embeds the file with go:embed; other targets receive its contents via <File>MCPHandlers.
+  string instructions_file = 7;
 }
 
 // AppsConfig configures the standard MCP Apps capability.

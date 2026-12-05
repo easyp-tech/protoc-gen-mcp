@@ -126,7 +126,7 @@ func TestJavaContract_RawSchemaProtoJSONAndValidation(t *testing.T) {
 		"private static Mono<Object> dispatchToolCall(",
 		"validateJson(tool.inputSchema, arguments);",
 		"parseProtoJson(JSON_MAPPER.writeValueAsString(arguments), tool.requestBuilder.get())",
-		"marshalProtoJson(responseMessage);",
+		"marshalProtoJson(outputMessage);",
 		"validateJson(tool.outputSchema, structuredContent);",
 		"JsonFormat.parser().usingTypeRegistry(protoTypeRegistry).merge(",
 		"usingTypeRegistry(protoTypeRegistry)",

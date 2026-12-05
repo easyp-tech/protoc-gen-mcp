@@ -11,7 +11,14 @@ import (
 
 // pythonGencodeVersion must match GENCODE_VERSION in
 // runtime/python/protoc_gen_mcp_runtime/_version.py.
-const pythonGencodeVersion = "1"
+const pythonGencodeVersion = "2"
+
+func pythonGencodeVersionForModel(model FileModel) string {
+	if modelGencodeVersion(model) == "2" {
+		return pythonGencodeVersion
+	}
+	return "1"
+}
 
 func renderPythonFile(plugin *protogen.Plugin, model FileModel) error {
 	info, err := newPythonRenderInfo(plugin, model)
@@ -95,7 +102,7 @@ func renderPythonFileForHandler(plugin *protogen.Plugin, model FileModel, handle
 			return err
 		}
 	}
-	generated.P("protoc_gen_mcp_runtime.check_gencode_version(", pythonGencodeVersion, ")")
+	generated.P("protoc_gen_mcp_runtime.check_gencode_version(", pythonGencodeVersionForModel(model), ")")
 	generated.P()
 	if !protobufHandlerMode {
 		if err := renderPythonMappers(generated, info, model); err != nil {
@@ -164,6 +171,24 @@ func renderPythonFileForHandler(plugin *protogen.Plugin, model FileModel, handle
 			if len(method.RequiredScopes) > 0 {
 				generated.P("        required_scopes=", pythonStringTupleOf(method.RequiredScopes), ",")
 			}
+			if len(method.MediaFields) > 0 {
+				generated.P("        media_fields=(")
+				for _, mf := range method.MediaFields {
+					parts := []string{
+						"proto_name=" + quote(mf.ProtoName),
+						"json_name=" + quote(mf.JSONName),
+						"kind=" + quote(string(mf.Kind)),
+					}
+					if mf.MIMEType != "" {
+						parts = append(parts, "mime_type="+quote(mf.MIMEType))
+					}
+					if mf.MIMETypeField != "" {
+						parts = append(parts, "mime_type_field="+quote(mf.MIMETypeField))
+					}
+					generated.P("            protoc_gen_mcp_runtime.MediaField(", strings.Join(parts, ", "), "),")
+				}
+				generated.P("        ),")
+			}
 			generated.P("    ))")
 		}
 		generated.P()
@@ -208,7 +233,7 @@ func renderPythonServerFactory(generated *protogen.GeneratedFile, model FileMode
 	generated.P("@dataclass")
 	generated.P("class ", handlersName, ":")
 	generated.P("    \"\"\"Business handlers for every MCP primitive in ", model.ProtoPath, ".\"\"\"")
-	if len(model.Services) == 0 && len(model.Prompts) == 0 && len(model.Resources) == 0 {
+	if len(model.Services) == 0 && len(model.Prompts) == 0 && len(model.Resources) == 0 && model.Factory.InstructionsFile == "" {
 		generated.P("    pass")
 	}
 	for _, service := range model.Services {
@@ -220,11 +245,23 @@ func renderPythonServerFactory(generated *protogen.GeneratedFile, model FileMode
 	if len(model.Resources) > 0 {
 		generated.P("    resources: ", pythonExportedIdentifier(fileBase), "ResourceHandler")
 	}
+	if model.Factory.InstructionsFile != "" {
+		generated.P("    instructions: str")
+	}
 	generated.P()
 	generated.P()
 	generated.P("def ", factoryName, "(handlers: ", handlersName, ") -> protoc_gen_mcp_runtime.ConfiguredServer:")
 	generated.P("    \"\"\"Builds the server declared by ", model.ProtoPath, " and registers its primitives.\"\"\"")
-	generated.P("    server = protoc_gen_mcp_runtime.new_configured_server(", quote(model.Factory.Name), ", ", quote(model.Factory.Version), ", apps=", pythonBool(model.Factory.Apps), ")")
+	args := []string{quote(model.Factory.Name), quote(model.Factory.Version), "apps=" + pythonBool(model.Factory.Apps)}
+	if model.Factory.Title != "" {
+		args = append(args, "title="+quote(model.Factory.Title))
+	}
+	if model.Factory.Instructions != "" {
+		args = append(args, "instructions="+quote(model.Factory.Instructions))
+	} else if model.Factory.InstructionsFile != "" {
+		args = append(args, "instructions=handlers.instructions")
+	}
+	generated.P("    server = protoc_gen_mcp_runtime.new_configured_server(", strings.Join(args, ", "), ")")
 	for _, service := range model.Services {
 		generated.P("    ", pythonRegisterName(service.ProtoName), "(server, handlers.", toSnakeCase(service.ProtoName), ")")
 	}

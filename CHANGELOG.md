@@ -7,6 +7,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
+### Added
+
+- **Multimodal tool results (`ImageContent` and `AudioContent`)** across all 6
+  target languages (**Go, Python, TypeScript, Java, Kotlin, Swift**):
+  - New `FieldOptions.content` (`ContentOptions` with `ContentKind`:
+    `CONTENT_KIND_IMAGE`, `CONTENT_KIND_AUDIO`, and mutually exclusive
+    `mime_type` / `mime_type_field`) for top-level tool response `bytes` and
+    `repeated bytes` fields.
+  - Fail-fast generation validation rejecting non-`bytes` fields, request /
+    nested / prompt / resource / unused message fields, `CONTENT_KIND_NONE`,
+    missing or dual MIME configuration, invalid static MIME types, and missing
+    or non-singular-string `mime_type_field` targets.
+  - At runtime, media fields are stripped from `outputSchema`,
+    `structuredContent`, and `content[0]` (`TextContent` ProtoJSON), and each
+    non-empty byte slice is appended to `content` in field order as a native
+    MCP `ImageContent` or `AudioContent` block. Empty `bytes` omit the media
+    block; non-empty bytes with an empty dynamic `mime_type_field` return an
+    MCP tool error (`isError: true`).
+- **Server `title`, `instructions`, `instructions_file`, and Go `ServerOption`s**
+  across all 6 target languages:
+  - New `ServerConfig.title`, `ServerConfig.instructions`, and mutually
+    exclusive `ServerConfig.instructions_file` (validated like
+    `ResourceOptions.source_file`; embedded via `go:embed` in Go and supplied
+    via `<File>MCPHandlers.instructions` on other targets).
+  - Variadic `...mcpruntime.ServerOption` on `mcpruntime.NewConfiguredServer`
+    and generated Go `New<File>MCPServer` factories (`WithTitle`,
+    `WithInstructions`, `WithLogger`, `WithServerOptions`,
+    `WithReceivingMiddleware`, `WithSendingMiddleware`) preserving
+    protobuf-declared `instructions` and MCP Apps capabilities without breaking
+    existing callers; TypeScript `create<File>MCPServer` gains optional
+    `ConfiguredServerOptions` and Swift `new<File>MCPServer` gains optional
+    `Server.Configuration`.
+- Backwards-compatible runtime API versioning (`MIN_GENCODE_VERSION = 1`,
+  `GENCODE_VERSION = 2`) across Python, TypeScript, Java, Kotlin, and Swift
+  runtimes: v1.1.0 generated code keeps working on v1.2.0 runtimes, and the
+  generator emits version `1` unless a file uses v1.2.0 runtime features (or
+  emits a TypeScript/Swift server factory, whose signature adds optional
+  `ConfiguredServerOptions` / `Server.Configuration`).
+- Runnable Go example [`examples/13_media_mcp`](examples/13_media_mcp/README.md)
+  demonstrating `CONTENT_KIND_IMAGE` + `mime_type_field`, server `title` and
+  `instructions`, `annotations.title`, `integer_value`, and
+  `mcpruntime.WithLogger`, plus cross-language `internal/testproto/media/v1`
+  golden fixtures.
+
+### Fixed
+
+- **Go `annotations.title` compilation bug:** added `Title string` to
+  `mcpruntime.ToolAnnotations`, forwarded it to `mcp.ToolAnnotations.Title`,
+  and fixed `render_go.go` to emit a Go string literal instead of the
+  non-compiling `proto.String(...)`.
+- **`ExampleValue.integer_value` silently dropped from JSON Schema:** handled
+  `*mcpoptionsv1.ExampleValue_IntegerValue` in schema materialization across
+  `examples`, `default_value`, `repeated`, `map`, nullable wrappers, and nested
+  `object_value`/`array_value` without float64 precision loss (preserving
+  64-bit integers such as `9007199254740993`), and switched Go `mcpruntime`
+  tool listings to emit raw generator schema JSON (`json.RawMessage`) so
+  `tools/list` preserves exact 64-bit integers on the wire. Regenerated
+  examples (`5_python_standalone`, `8_typescript_standalone`,
+  `9_swift_standalone`) now emit `"default": 10`.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added
@@ -388,7 +450,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Four standalone examples (helloworld, weather API, file manager, CRM system).
 - Golden snapshot testing and stdio smoke tests.
 
-[Unreleased]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/easyp-tech/protoc-gen-mcp/compare/v0.7.0...v0.7.1

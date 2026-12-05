@@ -9,7 +9,7 @@ plugins {
 }
 
 dependencies {
-    implementation("tech.easyp:protoc-gen-mcp-runtime-kotlin:1.1.0")
+    implementation("tech.easyp:protoc-gen-mcp-runtime-kotlin:1.2.0")
     implementation("io.modelcontextprotocol:kotlin-sdk-server:0.11.1")
     implementation("com.google.protobuf:protobuf-java:4.34.1")
     implementation("com.google.protobuf:protobuf-kotlin:4.34.1")

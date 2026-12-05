@@ -56,7 +56,7 @@ import static tech.easyp.mcp.runtime.McpRuntime.toolName;
 
 public final class ResourcesMcp {
   static {
-    tech.easyp.mcp.runtime.McpRuntime.checkGencodeVersion(1);
+    tech.easyp.mcp.runtime.McpRuntime.checkGencodeVersion(2);
     tech.easyp.mcp.runtime.McpRuntime.registerProtoFiles(Resources.getDescriptor());
   }
 
@@ -128,7 +128,7 @@ public final class ResourcesMcp {
 
   /** Configures the server declared by internal/testproto/resources/v1/resources.proto on transportProvider and registers its primitives. */
   public static void installResourcesMCPServer(McpServerTransportProvider transportProvider, ResourcesMCPHandlers handlers) {
-    registryFor(transportProvider).configureServer("resource-fixture-server", "v1.0.0", Boolean.TRUE);
+    registryFor(transportProvider).configureServer("resource-fixture-server", "v1.0.0", Boolean.TRUE, "Resource Fixture Server", "Inspect server status, documents, and UI resources.");
     registerResourcesResources(transportProvider, handlers.resources(), null);
     installSessionFactory(transportProvider, registryFor(transportProvider));
   }

@@ -9,7 +9,24 @@ import (
 
 // swiftGencodeVersion must match GENCODE_VERSION in
 // runtime/swift/Sources/ProtocGenMCPRuntime/Version.swift.
-const swiftGencodeVersion = "1"
+const swiftGencodeVersion = "2"
+
+func swiftGencodeVersionForModel(model SwiftFileModel) string {
+	if model.Factory.Emit {
+		return swiftGencodeVersion
+	}
+	for _, service := range model.Services {
+		for _, method := range service.Methods {
+			if len(method.Method.MediaFields) > 0 {
+				return swiftGencodeVersion
+			}
+		}
+	}
+	if gencodeVersionFor(false, model.Factory) == "2" {
+		return swiftGencodeVersion
+	}
+	return "1"
+}
 
 func renderSwiftFile(plugin *protogen.Plugin, model SwiftFileModel) error {
 	generated := plugin.NewGeneratedFile(swiftOutputPath(model.GeneratedFilenamePrefix), "")
@@ -60,7 +77,7 @@ func swiftTypesName(model SwiftFileModel) string {
 // renderSwiftRegistrationPreamble checks the runtime API and registers the
 // file's messages for google.protobuf.Any once.
 func renderSwiftRegistrationPreamble(generated *protogen.GeneratedFile, model SwiftFileModel) {
-	generated.P("    try checkGencodeVersion(", swiftGencodeVersion, ")")
+	generated.P("    try checkGencodeVersion(", swiftGencodeVersionForModel(model), ")")
 	if len(model.MessageTypes) > 0 {
 		generated.P("    _ = ", swiftTypesName(model))
 	}
@@ -91,6 +108,26 @@ func renderSwiftService(generated *protogen.GeneratedFile, model SwiftFileModel,
 		generated.P("            outputSchemaJSON: ", method.SchemaConst, "OutputSchema,")
 		if len(method.Method.RequiredScopes) > 0 {
 			generated.P("            requiredScopes: ", swiftStringArrayLiteral(method.Method.RequiredScopes), ",")
+		}
+		if len(method.Method.MediaFields) > 0 {
+			generated.P("            mediaFields: [")
+			for _, mf := range method.Method.MediaFields {
+				parts := []string{
+					"jsonName: " + swiftStringLiteral(mf.JSONName),
+					"kind: ." + string(mf.Kind),
+				}
+				if mf.MIMEType != "" {
+					parts = append(parts, "mimeType: "+swiftStringLiteral(mf.MIMEType))
+				}
+				if mf.MIMETypeJSON != "" {
+					parts = append(parts, "mimeTypeJSON: "+swiftStringLiteral(mf.MIMETypeJSON))
+				}
+				if mf.Repeated {
+					parts = append(parts, "repeated: true")
+				}
+				generated.P("                MediaField(", strings.Join(parts, ", "), "),")
+			}
+			generated.P("            ],")
 		}
 		generated.P("            request: ", method.InputType, ".self,")
 		generated.P("            outputType: ", swiftStringLiteral(method.OutputFullName), ",")
@@ -239,12 +276,29 @@ func renderSwiftServerFactory(generated *protogen.GeneratedFile, model SwiftFile
 	for _, c := range components {
 		generated.P("    var ", c.property, ": any ", c.protocol)
 	}
+	if model.Factory.InstructionsFile != "" {
+		generated.P("    var instructions: String")
+	}
 	generated.P("}")
 	generated.P()
 	generated.P("/// Builds the server declared by ", model.ProtoPath, " and registers its primitives.")
 	generated.P("/// Start it with serve(_:transport:) so MCP Apps is advertised when enabled.")
-	generated.P("func new", fileName, "MCPServer(_ handlers: ", fileName, "MCPHandlers) async throws -> Server {")
-	generated.P("    let server = try newConfiguredServer(name: ", swiftStringLiteral(model.Factory.Name), ", version: ", swiftStringLiteral(model.Factory.Version), ", apps: ", fmt.Sprintf("%t", model.Factory.Apps), ")")
+	generated.P("func new", fileName, "MCPServer(_ handlers: ", fileName, "MCPHandlers, configuration: Server.Configuration = .default) async throws -> Server {")
+	args := []string{
+		"name: " + swiftStringLiteral(model.Factory.Name),
+		"version: " + swiftStringLiteral(model.Factory.Version),
+		"apps: " + fmt.Sprintf("%t", model.Factory.Apps),
+	}
+	if model.Factory.Title != "" {
+		args = append(args, "title: "+swiftStringLiteral(model.Factory.Title))
+	}
+	if model.Factory.Instructions != "" {
+		args = append(args, "instructions: "+swiftStringLiteral(model.Factory.Instructions))
+	} else if model.Factory.InstructionsFile != "" {
+		args = append(args, "instructions: handlers.instructions")
+	}
+	args = append(args, "configuration: configuration")
+	generated.P("    let server = try newConfiguredServer(", strings.Join(args, ", "), ")")
 	for _, c := range components {
 		generated.P("    try await ", c.register, "(server, handlers.", c.property, ")")
 	}

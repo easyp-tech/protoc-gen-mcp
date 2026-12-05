@@ -2,6 +2,40 @@ import Foundation
 import MCP
 import SwiftProtobuf
 
+/// Top-level response bytes or repeated bytes field projected as MCP media content.
+public struct MediaField: Sendable {
+    public enum Kind: String, Sendable {
+        case image
+        case audio
+    }
+
+    public let jsonName: String
+    public let kind: Kind
+    public let mimeType: String?
+    public let mimeTypeJSON: String?
+    public let repeated: Bool
+
+    public init(
+        jsonName: String,
+        kind: Kind,
+        mimeType: String? = nil,
+        mimeTypeJSON: String? = nil,
+        repeated: Bool = false
+    ) {
+        self.jsonName = jsonName
+        self.kind = kind
+        self.mimeType = mimeType
+        self.mimeTypeJSON = mimeTypeJSON
+        self.repeated = repeated
+    }
+}
+
+struct ToolRunResult: Sendable {
+    let structured: Value
+    let media: [Tool.Content]
+    let toolError: String?
+}
+
 /// One generated tool: its listing, schemas, required scopes and handler.
 public struct RegisteredTool: Sendable {
     public let name: String
@@ -9,7 +43,7 @@ public struct RegisteredTool: Sendable {
     public let requiredScopes: [String]
     let inputValidator: SchemaValidator
     let outputValidator: SchemaValidator
-    let run: @Sendable (ToolContext, Data) async throws -> Value
+    let run: @Sendable (ToolContext, Data) async throws -> ToolRunResult
 
     /// Builds a tool from generated metadata. descriptorJSON holds the listing
     /// fields except name and schemas (title, description, annotations, icons,
@@ -20,6 +54,7 @@ public struct RegisteredTool: Sendable {
         inputSchemaJSON: String,
         outputSchemaJSON: String,
         requiredScopes: [String] = [],
+        mediaFields: [MediaField] = [],
         request: Request.Type,
         outputType: String,
         shapes: ProtoJSONShapes,
@@ -44,7 +79,17 @@ public struct RegisteredTool: Sendable {
                 throw ToolInputError(message: errorMessage(error))
             }
             let response = try await handler(context, decoded)
-            return try encodeOutput { try protoJSON(response, type: outputType, shapes: shapes) }
+            if mediaFields.isEmpty {
+                let structured = try encodeOutput { try protoJSON(response, type: outputType, shapes: shapes) }
+                return ToolRunResult(structured: structured, media: [], toolError: nil)
+            }
+            return try encodeMediaOutput(
+                toolName: name,
+                response: response,
+                outputType: outputType,
+                shapes: shapes,
+                mediaFields: mediaFields
+            )
         }
     }
 }
@@ -66,6 +111,71 @@ private func encodeOutput(_ encode: () throws -> Value) throws -> Value {
     } catch {
         throw ToolOutputError(message: errorMessage(error))
     }
+}
+
+private func encodeMediaOutput<Response: SwiftProtobuf.Message>(
+    toolName: String,
+    response: Response,
+    outputType: String,
+    shapes: ProtoJSONShapes,
+    mediaFields: [MediaField]
+) throws -> ToolRunResult {
+    let raw = try encodeOutput { try jsonValue(try response.jsonUTF8Data()) }
+    guard case .object(var obj) = raw else {
+        throw ToolOutputError(message: "generated output must be a JSON object")
+    }
+
+    var pending: [(MediaField, [String])] = []
+    for mf in mediaFields {
+        let removed = obj.removeValue(forKey: mf.jsonName)
+        var blobs: [String] = []
+        if mf.repeated {
+            if case .array(let items)? = removed {
+                for item in items {
+                    if case .string(let encoded) = item, !encoded.isEmpty {
+                        blobs.append(encoded)
+                    }
+                }
+            }
+        } else if case .string(let encoded)? = removed, !encoded.isEmpty {
+            blobs.append(encoded)
+        }
+        pending.append((mf, blobs))
+    }
+
+    let completed = shapes.complete(.object(obj), type: outputType)
+    guard case .object(let completedObj) = completed else {
+        throw ToolOutputError(message: "generated output must be a JSON object")
+    }
+
+    var media: [Tool.Content] = []
+    for (mf, blobs) in pending where !blobs.isEmpty {
+        var mimeType = (mf.mimeType ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let mimeKey = mf.mimeTypeJSON, !mimeKey.isEmpty {
+            if case .string(let value)? = completedObj[mimeKey] {
+                mimeType = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            } else {
+                mimeType = ""
+            }
+            if mimeType.isEmpty {
+                return ToolRunResult(
+                    structured: completed,
+                    media: [],
+                    toolError: "tool '\(toolName)': media field '\(mf.jsonName)' has non-empty data but '\(mimeKey)' is empty"
+                )
+            }
+        }
+        for encoded in blobs {
+            switch mf.kind {
+            case .image:
+                media.append(.image(data: encoded, mimeType: mimeType, annotations: nil, _meta: nil))
+            case .audio:
+                media.append(.audio(data: encoded, mimeType: mimeType, annotations: nil, _meta: nil))
+            }
+        }
+    }
+
+    return ToolRunResult(structured: completed, media: media, toolError: nil)
 }
 
 /// Registers generated tools on server. The first call installs tools/list
@@ -109,9 +219,9 @@ func dispatchToolCall(_ registry: ServerRegistry, _ params: CallTool.Parameters)
     if let violation = tool.inputValidator.validate(arguments) {
         throw invalidParams(tool.name, violation)
     }
-    let structured: Value
+    let runResult: ToolRunResult
     do {
-        structured = try await tool.run(ToolContext(accessToken: token), try jsonData(arguments))
+        runResult = try await tool.run(ToolContext(accessToken: token), try jsonData(arguments))
     } catch let error as ToolInputError {
         throw invalidParams(tool.name, error.message)
     } catch let error as ToolOutputError {
@@ -119,14 +229,20 @@ func dispatchToolCall(_ registry: ServerRegistry, _ params: CallTool.Parameters)
     } catch {
         return CallTool.Result(content: [.text(text: errorMessage(error), annotations: nil, _meta: nil)], isError: true)
     }
+    if let mediaError = runResult.toolError {
+        return CallTool.Result(content: [.text(text: mediaError, annotations: nil, _meta: nil)], isError: true)
+    }
+    let structured = runResult.structured
     guard case .object = structured else {
         throw MCPError.internalError("mcpruntime: marshal output for tool '\(tool.name)': generated output must be a JSON object")
     }
     if let violation = tool.outputValidator.validate(structured) {
         throw MCPError.internalError("mcpruntime: validate output for tool '\(tool.name)': \(violation)")
     }
+    var content: [Tool.Content] = [.text(text: try jsonString(structured), annotations: nil, _meta: nil)]
+    content.append(contentsOf: runResult.media)
     return CallTool.Result(
-        content: [.text(text: try jsonString(structured), annotations: nil, _meta: nil)],
+        content: content,
         structuredContent: Optional(structured)
     )
 }

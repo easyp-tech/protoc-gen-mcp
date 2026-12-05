@@ -20,6 +20,9 @@ generate:
     - directory:
         path: examples/11_protobuf_first_mcp/proto
         root: "."
+    - directory:
+        path: examples/13_media_mcp/proto
+        root: "."
   plugins:
     - name: go
       out: .

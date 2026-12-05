@@ -92,6 +92,7 @@ jobs:
           easyp --cfg easyp.yaml lint -p mcp -r .
           easyp --cfg easyp.test.yaml lint -p internal/testproto -r .
           easyp --cfg easyp.showcase.yaml lint -p examples/11_protobuf_first_mcp/proto -r .
+          easyp --cfg easyp.showcase.yaml lint -p examples/13_media_mcp/proto -r .
 
       - name: Regenerate protobuf packages
         run: |
@@ -100,6 +101,7 @@ jobs:
           easyp --cfg easyp.test.python.yaml generate -p internal/testproto -r .
           easyp --cfg easyp.test.swift.yaml generate -p internal/testproto -r .
           easyp --cfg easyp.showcase.yaml generate -p examples/11_protobuf_first_mcp/proto -r .
+          easyp --cfg easyp.showcase.yaml generate -p examples/13_media_mcp/proto -r .
 
       - name: Regenerate example artifacts
         run: |
@@ -155,11 +157,12 @@ jobs:
           go test ./internal/examplemcp -run 'TestSwift' -count=1 -v
           go test ./examples -run 'TestStandaloneSwiftExampleOver(Stdio|HTTP)' -count=1 -v
 
-      - name: Verify runnable protobuf-first showcase
+      - name: Verify runnable Go showcases
         run: |
-          go test ./examples/11_protobuf_first_mcp/... -count=1
+          go test ./examples/11_protobuf_first_mcp/... ./examples/13_media_mcp/... -count=1
           go build -o /tmp/showcase-mcp-server ./examples/11_protobuf_first_mcp
           go build -o /tmp/showcase-mcp-client ./examples/11_protobuf_first_mcp/client
+          go build -o /tmp/media-mcp-server ./examples/13_media_mcp
 
       - name: Run tests
         run: go test ./...

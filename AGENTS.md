@@ -72,7 +72,9 @@ architecture unless explicitly revised.
   dispatch, URI templates, content encoding); SDK, Protobuf-ES and Ajv are
   peer dependencies. The harness and example 8 depend on it through `file:`
   with `install-links=true`, so build it first (`npm ci && npm run build`).
-  `GENCODE_VERSION` in `src/version.ts` moves with `typescriptGencodeVersion`
+  `GENCODE_VERSION` in `src/version.ts` (with `MIN_GENCODE_VERSION = 1` for
+  v1.1.0 backwards compatibility; `GENCODE_VERSION = 2` for v1.2.0 media /
+  title / instructions features) moves with `typescriptGencodeVersion`
 - `runtime/jvm`: Gradle build of `tech.easyp:protoc-gen-mcp-runtime`
   (`tech.easyp.mcp.runtime.McpRuntime`, Java) and
   `tech.easyp:protoc-gen-mcp-runtime-kotlin` (`tech.easyp.mcp.runtime.kotlin`),
@@ -84,8 +86,7 @@ architecture unless explicitly revised.
   read its sources through `withJVMRuntimeSource`. `GENCODE_VERSION` moves with
   `jvmGencodeVersion` in the renderer
 - `Package.swift` (repository root) and `runtime/swift`: the Swift runtime as a
-  SwiftPM package resolved by git tag (unreleased: Swift is on `master` and
-  first ships in v1.1.0). `ProtocGenMCPRuntime` holds registries,
+  SwiftPM package resolved by git tag (shipped since v1.1.0). `ProtocGenMCPRuntime` holds registries,
   dispatch, the JSON Schema subset validator, ProtoJSON default completion and
   `AppsCapabilityTransport`; `ProtocGenMCPHTTP` holds `MCPHTTPHandler`,
   `OAuthResourceServer`, the strict scope-gate JSON reader and
@@ -110,15 +111,16 @@ architecture unless explicitly revised.
   contract run against the Go, Python, TypeScript, Java, Kotlin and Swift servers
 - `internal/devtools/protobufesnormalize`: normalizer that keeps checked-in
   Protobuf-ES descriptors in `examples/8_typescript_standalone` deterministic
-- `examples`: one runnable project per language — `1_helloworld` and
-  `11_protobuf_first_mcp` (Go), `5_python_standalone`, `6_java_standalone`,
-  `7_kotlin_standalone`, `8_typescript_standalone`, `9_swift_standalone`; `examples/easyp.yaml` and
+- `examples`: runnable projects across all targets — `1_helloworld`,
+  `11_protobuf_first_mcp`, `12_cloud_ops_mcp`, and `13_media_mcp` (Go),
+  `5_python_standalone`, `6_java_standalone`, `7_kotlin_standalone`,
+  `8_typescript_standalone`, `9_swift_standalone`; `examples/easyp.yaml` and
   `easyp.lock` resolve `mcp/options/v1` from GitHub, not the local root
 - `easyp.yaml` (shipped options), `easyp.test.yaml` (Go output for test
-  fixtures), `easyp.test.python.yaml` (Python output for the config, example,
-  prompts and resources fixtures), `easyp.test.swift.yaml` (Swift output for
-  the SwiftPM fixture server; needs `protoc-gen-swift` on `PATH`),
-  `easyp.showcase.yaml` (example 11)
+  fixtures including `media/v1`), `easyp.test.python.yaml` (Python output for
+  the config, example, media, prompts and resources fixtures),
+  `easyp.test.swift.yaml` (Swift output for the SwiftPM fixture server; needs
+  `protoc-gen-swift` on `PATH`), `easyp.showcase.yaml` (examples 11 and 13)
 - `.github/workflows`: `tests.yml` (CI and coverage gate), `release.yml`;
   `.goreleaser.yaml` packages the plugin binary
 

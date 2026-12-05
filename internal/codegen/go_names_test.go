@@ -57,7 +57,7 @@ message Status { option (mcp.options.v1.resource) = { uri: "status://current" };
 			for _, want := range []string{
 				"// Deprecated: use NewServerConfigMCPServer.",
 				"func New" + legacy + "MCPServer(",
-				"return NewServerConfigMCPServer(ctx, handlers)",
+				"return NewServerConfigMCPServer(ctx, handlers, opts...)",
 				"func New" + legacy + "MCPHTTPHandler(",
 				"return NewServerConfigMCPHTTPHandler(server, verifier)",
 				"func Register" + legacy + "Prompts(",

@@ -25,7 +25,7 @@ func renderTypeScriptFile(plugin *protogen.Plugin, model TypeScriptFileModel) er
 	renderTypeScriptImports(generated, model)
 	generated.P("export type ToolRequestContext = protocGenMcp.ToolRequestContext;")
 	generated.P()
-	generated.P("protocGenMcp.checkGencodeVersion(", typescriptGencodeVersion, ");")
+	generated.P("protocGenMcp.checkGencodeVersion(", typescriptGencodeVersionForModel(model), ");")
 	generated.P()
 
 	for _, service := range model.Services {
@@ -67,11 +67,29 @@ func renderTypeScriptServerFactory(generated *protogen.GeneratedFile, model Type
 	if len(model.Resources) > 0 {
 		generated.P("  resources: ", fileName, "ResourceHandler;")
 	}
+	if model.Factory.InstructionsFile != "" {
+		generated.P("  instructions: string;")
+	}
 	generated.P("};")
 	generated.P()
 	generated.P("/** Builds the server declared by ", model.ProtoPath, " and registers its primitives. */")
-	generated.P("export function create", fileName, "MCPServer(handlers: ", fileName, "MCPHandlers): Server {")
-	generated.P("  const server = protocGenMcp.newConfiguredServer(", typescriptStringLiteral(model.Factory.Name), ", ", typescriptStringLiteral(model.Factory.Version), ", ", typescriptBoolLiteral(model.Factory.Apps), ");")
+	generated.P("export function create", fileName, "MCPServer(handlers: ", fileName, "MCPHandlers, options?: protocGenMcp.ConfiguredServerOptions): Server {")
+	hasFactoryOpts := model.Factory.Title != "" || model.Factory.Instructions != "" || model.Factory.InstructionsFile != ""
+	if !hasFactoryOpts {
+		generated.P("  const server = protocGenMcp.newConfiguredServer(", typescriptStringLiteral(model.Factory.Name), ", ", typescriptStringLiteral(model.Factory.Version), ", ", typescriptBoolLiteral(model.Factory.Apps), ", options);")
+	} else {
+		generated.P("  const server = protocGenMcp.newConfiguredServer(", typescriptStringLiteral(model.Factory.Name), ", ", typescriptStringLiteral(model.Factory.Version), ", ", typescriptBoolLiteral(model.Factory.Apps), ", {")
+		if model.Factory.Title != "" {
+			generated.P("    title: ", typescriptStringLiteral(model.Factory.Title), ",")
+		}
+		if model.Factory.Instructions != "" {
+			generated.P("    instructions: ", typescriptStringLiteral(model.Factory.Instructions), ",")
+		} else if model.Factory.InstructionsFile != "" {
+			generated.P("    instructions: handlers.instructions,")
+		}
+		generated.P("    ...options,")
+		generated.P("  });")
+	}
 	for _, service := range model.Services {
 		generated.P("  ", service.RegisterName, "(server, handlers.", typescriptMethodName(service.ProtoName), ");")
 	}
@@ -114,7 +132,24 @@ func renderTypeScriptServerFactory(generated *protogen.GeneratedFile, model Type
 
 // typescriptGencodeVersion must match GENCODE_VERSION in
 // runtime/typescript/src/version.ts.
-const typescriptGencodeVersion = "1"
+const typescriptGencodeVersion = "2"
+
+func typescriptGencodeVersionForModel(model TypeScriptFileModel) string {
+	if model.Factory.Emit {
+		return typescriptGencodeVersion
+	}
+	for _, service := range model.Services {
+		for _, method := range service.Methods {
+			if len(method.MediaFields) > 0 {
+				return typescriptGencodeVersion
+			}
+		}
+	}
+	if gencodeVersionFor(false, model.Factory) == "2" {
+		return typescriptGencodeVersion
+	}
+	return "1"
+}
 
 func renderTypeScriptImports(generated *protogen.GeneratedFile, model TypeScriptFileModel) {
 	generated.P(`import type { Server } from "@modelcontextprotocol/sdk/server/index.js";`)
@@ -254,6 +289,24 @@ func renderTypeScriptRegisteredTool(generated *protogen.GeneratedFile, model Typ
 	}
 	if len(method.RequiredScopes) > 0 {
 		generated.P("      requiredScopes: ", typescriptStringArrayLiteral(method.RequiredScopes), ",")
+	}
+	if len(method.MediaFields) > 0 {
+		generated.P("      mediaFields: [")
+		for _, mf := range method.MediaFields {
+			parts := []string{
+				"protoName: " + typescriptStringLiteral(mf.ProtoName),
+				"jsonName: " + typescriptStringLiteral(mf.JSONName),
+				"kind: " + typescriptStringLiteral(string(mf.Kind)),
+			}
+			if mf.MIMEType != "" {
+				parts = append(parts, "mimeType: "+typescriptStringLiteral(mf.MIMEType))
+			}
+			if mf.MIMETypeField != "" {
+				parts = append(parts, "mimeTypeField: "+typescriptStringLiteral(mf.MIMETypeField))
+			}
+			generated.P("        { ", strings.Join(parts, ", "), " },")
+		}
+		generated.P("      ],")
 	}
 }
 

@@ -23,7 +23,7 @@ protocol ResourcesResourceHandler: Sendable {
 
 /// Registers the resources of internal/testproto/resources/v1/resources.proto on server.
 func registerResourcesResources(_ server: Server, _ impl: some ResourcesResourceHandler, namespace: String? = nil) async throws {
-    try checkGencodeVersion(1)
+    try checkGencodeVersion(2)
     _ = resourcesAnyTypes
     try await addResources(
         server,
@@ -72,8 +72,8 @@ struct ResourcesMCPHandlers: Sendable {
 
 /// Builds the server declared by internal/testproto/resources/v1/resources.proto and registers its primitives.
 /// Start it with serve(_:transport:) so MCP Apps is advertised when enabled.
-func newResourcesMCPServer(_ handlers: ResourcesMCPHandlers) async throws -> Server {
-    let server = try newConfiguredServer(name: "resource-fixture-server", version: "v1.0.0", apps: true)
+func newResourcesMCPServer(_ handlers: ResourcesMCPHandlers, configuration: Server.Configuration = .default) async throws -> Server {
+    let server = try newConfiguredServer(name: "resource-fixture-server", version: "v1.0.0", apps: true, title: "Resource Fixture Server", instructions: "Inspect server status, documents, and UI resources.", configuration: configuration)
     try await registerResourcesResources(server, handlers.resources)
     return server
 }

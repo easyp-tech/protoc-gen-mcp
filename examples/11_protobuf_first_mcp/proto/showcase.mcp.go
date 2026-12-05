@@ -250,8 +250,8 @@ type ShowcaseMCPHandlers struct {
 }
 
 // NewShowcaseMCPServer constructs and populates an official MCP SDK server.
-func NewShowcaseMCPServer(ctx context.Context, handlers ShowcaseMCPHandlers) (*mcp.Server, error) {
-	server, err := mcpruntime.NewConfiguredServer("protobuf-first-showcase", "v1.0.0", true)
+func NewShowcaseMCPServer(ctx context.Context, handlers ShowcaseMCPHandlers, opts ...mcpruntime.ServerOption) (*mcp.Server, error) {
+	server, err := mcpruntime.NewConfiguredServer("protobuf-first-showcase", "v1.0.0", true, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -304,8 +304,8 @@ func RegisterFile_examples_11_protobuf_first_mcp_proto_showcase_protoResources(c
 type File_examples_11_protobuf_first_mcp_proto_showcase_protoMCPHandlers = ShowcaseMCPHandlers
 
 // Deprecated: use NewShowcaseMCPServer.
-func NewFile_examples_11_protobuf_first_mcp_proto_showcase_protoMCPServer(ctx context.Context, handlers ShowcaseMCPHandlers) (*mcp.Server, error) {
-	return NewShowcaseMCPServer(ctx, handlers)
+func NewFile_examples_11_protobuf_first_mcp_proto_showcase_protoMCPServer(ctx context.Context, handlers ShowcaseMCPHandlers, opts ...mcpruntime.ServerOption) (*mcp.Server, error) {
+	return NewShowcaseMCPServer(ctx, handlers, opts...)
 }
 
 // Deprecated: use NewShowcaseMCPHTTPHandler.

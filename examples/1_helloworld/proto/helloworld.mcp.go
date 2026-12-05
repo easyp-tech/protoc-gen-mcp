@@ -38,6 +38,6 @@ func RegisterGreeterAPITools(server *mcp.Server, impl GreeterAPIToolHandler, opt
 	return nil
 }
 
-const GreeterAPI_SayHello_ToolSpecInputSchemaJSON = "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"description\":\"The name of the person to greet.\",\"examples\":[\"Alice\"]}},\"examples\":[{\"name\":\"example\"}],\"required\":[\"name\"],\"additionalProperties\":false}"
+const GreeterAPI_SayHello_ToolSpecInputSchemaJSON = "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"description\":\"The name of the person to greet.\",\"examples\":[\"Alice\"]}},\"examples\":[{\"name\":\"Alice\"}],\"required\":[\"name\"],\"additionalProperties\":false}"
 
 const GreeterAPI_SayHello_ToolSpecOutputSchemaJSON = "{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\",\"examples\":[\"example\"]}},\"examples\":[{\"message\":\"example\"}],\"required\":[\"message\"],\"additionalProperties\":false}"

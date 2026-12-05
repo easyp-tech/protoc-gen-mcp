@@ -3,6 +3,10 @@ package tech.easyp.mcp.runtime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.protobuf.ByteString;
+import com.google.protobuf.DescriptorProtos;
+import com.google.protobuf.Descriptors;
+import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.Struct;
 import com.google.protobuf.Value;
 import io.modelcontextprotocol.json.McpJsonDefaults;
@@ -13,6 +17,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
@@ -126,6 +131,119 @@ class McpHttpServletTest {
       assertEquals(404, metadata.statusCode());
       HttpResponse<String> unknownMethod = post(jetty, null, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"nope\"}");
       assertTrue(unknownMethod.body().contains("-32601"), unknownMethod.body());
+    }
+    finally {
+      jetty.stop();
+    }
+  }
+
+  private static Descriptors.Descriptor mediaResponseDescriptor() throws Exception {
+    DescriptorProtos.FileDescriptorProto fileProto = DescriptorProtos.FileDescriptorProto.newBuilder()
+        .setName("media_test.proto")
+        .setPackage("mediatest.v1")
+        .setSyntax("proto3")
+        .addMessageType(DescriptorProtos.DescriptorProto.newBuilder()
+            .setName("MediaResponse")
+            .addField(DescriptorProtos.FieldDescriptorProto.newBuilder()
+                .setName("record_id").setJsonName("recordId").setNumber(1)
+                .setLabel(DescriptorProtos.FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                .setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING))
+            .addField(DescriptorProtos.FieldDescriptorProto.newBuilder()
+                .setName("image").setJsonName("image").setNumber(2)
+                .setLabel(DescriptorProtos.FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                .setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_BYTES))
+            .addField(DescriptorProtos.FieldDescriptorProto.newBuilder()
+                .setName("mime_type").setJsonName("mimeType").setNumber(3)
+                .setLabel(DescriptorProtos.FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                .setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING))
+            .addField(DescriptorProtos.FieldDescriptorProto.newBuilder()
+                .setName("audio").setJsonName("audio").setNumber(4)
+                .setLabel(DescriptorProtos.FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                .setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_BYTES))
+            .addField(DescriptorProtos.FieldDescriptorProto.newBuilder()
+                .setName("thumbs").setJsonName("thumbs").setNumber(5)
+                .setLabel(DescriptorProtos.FieldDescriptorProto.Label.LABEL_REPEATED)
+                .setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_BYTES)))
+        .build();
+    return Descriptors.FileDescriptor.buildFrom(fileProto, new Descriptors.FileDescriptor[0])
+        .findMessageTypeByName("MediaResponse");
+  }
+
+  @Test
+  void mediaFieldsAndServerMetadataWorkOverHttp() throws Exception {
+    Descriptors.Descriptor desc = mediaResponseDescriptor();
+    String outputSchema = "{\"type\":\"object\",\"properties\":{\"recordId\":{\"type\":\"string\"},\"mimeType\":{\"type\":\"string\"}},\"required\":[\"recordId\",\"mimeType\"],\"additionalProperties\":false}";
+    List<McpRuntime.MediaField> mediaFields = List.of(
+        new McpRuntime.MediaField("image", "image", "image", null, "mime_type"),
+        new McpRuntime.MediaField("audio", "audio", "audio", "audio/wav", null),
+        new McpRuntime.MediaField("thumbs", "thumbs", "image", "image/png", null));
+
+    McpHttpServer server = new McpHttpServer();
+    McpRuntime.ServerToolRegistry registry = McpRuntime.registryFor(server);
+    registry.configureServer("media-java", "v1.2.0", false, "Media Java Server", "Inspect page scans.");
+    registry.registerTool(new McpRuntime.RegisteredTool(
+        "full", "full", "", "{\"type\":\"object\"}", outputSchema,
+        Struct::newBuilder, () -> DynamicMessage.newBuilder(desc),
+        (exchange, req) -> DynamicMessage.newBuilder(desc)
+            .setField(desc.findFieldByName("record_id"), "r-1")
+            .setField(desc.findFieldByName("image"), ByteString.copyFrom(new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47}))
+            .setField(desc.findFieldByName("mime_type"), "image/jpeg")
+            .setField(desc.findFieldByName("audio"), ByteString.copyFrom(new byte[] {0x52, 0x49, 0x46, 0x46}))
+            .addRepeatedField(desc.findFieldByName("thumbs"), ByteString.copyFrom(new byte[] {1, 2}))
+            .addRepeatedField(desc.findFieldByName("thumbs"), ByteString.EMPTY)
+            .addRepeatedField(desc.findFieldByName("thumbs"), ByteString.copyFrom(new byte[] {3, 4}))
+            .build(),
+        null, null, null, null, List.of(), mediaFields));
+    registry.registerTool(new McpRuntime.RegisteredTool(
+        "empty_bytes", "empty_bytes", "", "{\"type\":\"object\"}", outputSchema,
+        Struct::newBuilder, () -> DynamicMessage.newBuilder(desc),
+        (exchange, req) -> DynamicMessage.newBuilder(desc)
+            .setField(desc.findFieldByName("record_id"), "r-2")
+            .build(),
+        null, null, null, null, List.of(), mediaFields));
+    registry.registerTool(new McpRuntime.RegisteredTool(
+        "missing_mime", "missing_mime", "", "{\"type\":\"object\"}", outputSchema,
+        Struct::newBuilder, () -> DynamicMessage.newBuilder(desc),
+        (exchange, req) -> DynamicMessage.newBuilder(desc)
+            .setField(desc.findFieldByName("record_id"), "r-3")
+            .setField(desc.findFieldByName("image"), ByteString.copyFrom(new byte[] {1, 2, 3}))
+            .build(),
+        null, null, null, null, List.of(), mediaFields));
+    McpRuntime.installSessionFactory(server, registry);
+
+    Server jetty = start(McpHttpServlet.open(server));
+    try {
+      Map<String, Object> init = result(post(jetty, null, INITIALIZE));
+      assertEquals(Map.of("name", "media-java", "title", "Media Java Server", "version", "v1.2.0"), init.get("serverInfo"));
+      assertEquals("Inspect page scans.", init.get("instructions"));
+
+      Map<String, Object> full = result(post(jetty, null, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"full\",\"arguments\":{}}}"));
+      assertEquals(Map.of("recordId", "r-1", "mimeType", "image/jpeg"), full.get("structuredContent"));
+      @SuppressWarnings("unchecked")
+      List<Map<String, Object>> content = (List<Map<String, Object>>) full.get("content");
+      assertEquals(5, content.size());
+      assertEquals("text", content.get(0).get("type"));
+      assertEquals("image", content.get(1).get("type"));
+      assertEquals("image/jpeg", content.get(1).get("mimeType"));
+      assertEquals(Base64.getEncoder().encodeToString(new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47}), content.get(1).get("data"));
+      assertEquals("audio", content.get(2).get("type"));
+      assertEquals("audio/wav", content.get(2).get("mimeType"));
+      assertEquals("image", content.get(3).get("type"));
+      assertEquals("image/png", content.get(3).get("mimeType"));
+      assertEquals(Base64.getEncoder().encodeToString(new byte[] {1, 2}), content.get(3).get("data"));
+      assertEquals(Base64.getEncoder().encodeToString(new byte[] {3, 4}), content.get(4).get("data"));
+
+      Map<String, Object> empty = result(post(jetty, null, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"empty_bytes\",\"arguments\":{}}}"));
+      @SuppressWarnings("unchecked")
+      List<Map<String, Object>> emptyContent = (List<Map<String, Object>>) empty.get("content");
+      assertEquals(1, emptyContent.size());
+      assertEquals(Map.of("recordId", "r-2", "mimeType", ""), empty.get("structuredContent"));
+
+      Map<String, Object> badMime = result(post(jetty, null, "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"missing_mime\",\"arguments\":{}}}"));
+      assertEquals(Boolean.TRUE, badMime.get("isError"));
+      @SuppressWarnings("unchecked")
+      List<Map<String, Object>> badContent = (List<Map<String, Object>>) badMime.get("content");
+      assertTrue(String.valueOf(badContent.get(0).get("text")).contains("mime_type"));
     }
     finally {
       jetty.stop();

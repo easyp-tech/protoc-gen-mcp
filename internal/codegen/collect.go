@@ -2,6 +2,7 @@ package codegen
 
 import (
 	"fmt"
+	"mime"
 	"strings"
 
 	"github.com/easyp-tech/protoc-gen-mcp/internal/schema"
@@ -29,6 +30,11 @@ func CollectFileModel(file *protogen.File, opts Options) (FileModel, error) {
 		Options:                 opts,
 		Services:                make([]ServiceModel, 0, len(file.Services)),
 	}
+	mediaByMessage, err := validateAndCollectMediaFields(file)
+	if err != nil {
+		return FileModel{}, err
+	}
+
 	var pythonGraphMethods []*protogen.Method
 
 	for _, service := range file.Services {
@@ -67,7 +73,7 @@ func CollectFileModel(file *protogen.File, opts Options) (FileModel, error) {
 				}
 			}
 
-			inputSchema, err := generateSchema(method.Input)
+			inputSchema, err := generateSchema(method.Input, false)
 			if err != nil {
 				return FileModel{}, fmt.Errorf("input schema for %s: %w", method.Desc.FullName(), err)
 			}
@@ -79,7 +85,7 @@ func CollectFileModel(file *protogen.File, opts Options) (FileModel, error) {
 				inputSchema.Deprecated = true
 			}
 
-			outputSchema, err := generateSchema(method.Output)
+			outputSchema, err := generateSchema(method.Output, true)
 			if err != nil {
 				return FileModel{}, fmt.Errorf("output schema for %s: %w", method.Desc.FullName(), err)
 			}
@@ -110,6 +116,7 @@ func CollectFileModel(file *protogen.File, opts Options) (FileModel, error) {
 				TaskSupport:      methodMetadata.TaskSupport,
 				AppUI:            methodMetadata.AppUI,
 				RequiredScopes:   methodMetadata.RequiredScopes,
+				MediaFields:      append([]MediaFieldModel(nil), mediaByMessage[method.Output.Desc.FullName()]...),
 			}
 			if len(methodModel.Icons) == 0 {
 				methodModel.Icons = serviceModel.Icons
@@ -171,7 +178,7 @@ func selectToolMethod(method *protogen.Method) (methodMetadata, bool, error) {
 	return metadata, true, nil
 }
 
-func generateSchema(message *protogen.Message) (*jsonschema.Schema, error) {
+func generateSchema(message *protogen.Message, excludeMedia bool) (*jsonschema.Schema, error) {
 	var fieldErr error
 
 	generatedSchema, err := schema.GenerateMessageSchema(message, schema.Options{
@@ -192,6 +199,14 @@ func generateSchema(message *protogen.Message) (*jsonschema.Schema, error) {
 			metadata, err := loadFieldMetadata(field)
 			if err != nil && fieldErr == nil {
 				fieldErr = err
+			}
+			if excludeMedia && field.Parent == message {
+				opts, optErr := getFieldOptions(field)
+				if optErr != nil && fieldErr == nil {
+					fieldErr = optErr
+				} else if opts != nil && opts.Content != nil {
+					metadata.Exclude = true
+				}
 			}
 			return metadata.FieldMetadata
 		},
@@ -224,6 +239,193 @@ func generateSchema(message *protogen.Message) (*jsonschema.Schema, error) {
 	}
 
 	return generatedSchema, nil
+}
+
+func validateAndCollectMediaFields(file *protogen.File) (map[protoreflect.FullName][]MediaFieldModel, error) {
+	usedInRequest := map[protoreflect.FullName]bool{}
+	topLevelResponse := map[protoreflect.FullName]bool{}
+	usedNested := map[protoreflect.FullName]bool{}
+	usedNonToolResponse := map[protoreflect.FullName]bool{}
+
+	seenMessages := map[protoreflect.FullName]bool{}
+	var allMessages []*protogen.Message
+	trackMessage := func(msg *protogen.Message) {
+		if msg == nil || msg.Desc.IsMapEntry() {
+			return
+		}
+		fullName := msg.Desc.FullName()
+		if seenMessages[fullName] {
+			return
+		}
+		seenMessages[fullName] = true
+		allMessages = append(allMessages, msg)
+	}
+
+	var walkNested func(msg *protogen.Message, target map[protoreflect.FullName]bool, visited map[protoreflect.FullName]bool)
+	walkNested = func(msg *protogen.Message, target map[protoreflect.FullName]bool, visited map[protoreflect.FullName]bool) {
+		if msg == nil || msg.Desc.IsMapEntry() {
+			return
+		}
+		trackMessage(msg)
+		for _, field := range msg.Fields {
+			var child *protogen.Message
+			if field.Desc.IsMap() {
+				if field.Message != nil && len(field.Message.Fields) == 2 {
+					child = field.Message.Fields[1].Message
+				}
+			} else {
+				child = field.Message
+			}
+			if child == nil || child.Desc.IsMapEntry() {
+				continue
+			}
+			fullName := child.Desc.FullName()
+			if target != nil {
+				target[fullName] = true
+			}
+			trackMessage(child)
+			if visited[fullName] {
+				continue
+			}
+			visited[fullName] = true
+			walkNested(child, target, visited)
+		}
+	}
+
+	for _, service := range file.Services {
+		for _, method := range service.Methods {
+			if method.Desc.IsStreamingClient() || method.Desc.IsStreamingServer() {
+				continue
+			}
+			meta, err := loadMethodMetadata(method)
+			if err != nil {
+				return nil, err
+			}
+			if meta.Hidden || meta.Disabled {
+				continue
+			}
+			trackMessage(method.Input)
+			usedInRequest[method.Input.Desc.FullName()] = true
+			walkNested(method.Input, usedInRequest, map[protoreflect.FullName]bool{method.Input.Desc.FullName(): true})
+
+			trackMessage(method.Output)
+			topLevelResponse[method.Output.Desc.FullName()] = true
+			walkNested(method.Output, usedNested, map[protoreflect.FullName]bool{method.Output.Desc.FullName(): true})
+		}
+	}
+
+	var walkDeclared func(messages []*protogen.Message) error
+	walkDeclared = func(messages []*protogen.Message) error {
+		for _, msg := range messages {
+			if msg.Desc.IsMapEntry() {
+				continue
+			}
+			trackMessage(msg)
+			promptOpts, err := getPromptOptions(msg)
+			if err != nil {
+				return err
+			}
+			resOpts, err := getResourceOptions(msg)
+			if err != nil {
+				return err
+			}
+			if promptOpts != nil || resOpts != nil {
+				usedNonToolResponse[msg.Desc.FullName()] = true
+				walkNested(msg, usedNested, map[protoreflect.FullName]bool{msg.Desc.FullName(): true})
+			}
+			if err := walkDeclared(msg.Messages); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := walkDeclared(file.Messages); err != nil {
+		return nil, err
+	}
+
+	mediaByMessage := map[protoreflect.FullName][]MediaFieldModel{}
+	for _, msg := range allMessages {
+		msgFullName := msg.Desc.FullName()
+		for _, field := range msg.Fields {
+			opts, err := getFieldOptions(field)
+			if err != nil {
+				return nil, err
+			}
+			if opts == nil || opts.Content == nil {
+				continue
+			}
+			if usedInRequest[msgFullName] {
+				return nil, fmt.Errorf("field %s: (mcp.options.v1.field).content is not allowed on request fields", field.Desc.FullName())
+			}
+			if usedNested[msgFullName] || usedNonToolResponse[msgFullName] {
+				return nil, fmt.Errorf("field %s: (mcp.options.v1.field).content is only allowed on top-level fields of a tool response message", field.Desc.FullName())
+			}
+			if !topLevelResponse[msgFullName] {
+				// Message is not used by any active RPC, prompt, or resource in this file
+				// (for example, it lives in a shared messages.proto imported by service.proto,
+				// or only belongs to a hidden RPC). Skip silently here; when imported as an
+				// RPC response in a service file, it is validated as a top-level response there.
+				continue
+			}
+			if field.Desc.ContainingOneof() != nil && !field.Desc.ContainingOneof().IsSynthetic() {
+				return nil, fmt.Errorf("field %s: (mcp.options.v1.field).content is not allowed inside a oneof", field.Desc.FullName())
+			}
+			if field.Desc.IsMap() || field.Desc.Kind() != protoreflect.BytesKind {
+				return nil, fmt.Errorf("field %s: (mcp.options.v1.field).content requires a bytes or repeated bytes field, got %s", field.Desc.FullName(), field.Desc.Kind())
+			}
+
+			var kind MediaKind
+			switch opts.Content.GetKind() {
+			case mcpoptionsv1.ContentKind_CONTENT_KIND_IMAGE:
+				kind = MediaKindImage
+			case mcpoptionsv1.ContentKind_CONTENT_KIND_AUDIO:
+				kind = MediaKindAudio
+			default:
+				return nil, fmt.Errorf("field %s: (mcp.options.v1.field).content.kind must be CONTENT_KIND_IMAGE or CONTENT_KIND_AUDIO", field.Desc.FullName())
+			}
+
+			mimeType := strings.TrimSpace(opts.Content.GetMimeType())
+			mimeTypeField := strings.TrimSpace(opts.Content.GetMimeTypeField())
+			if mimeType != "" && mimeTypeField != "" {
+				return nil, fmt.Errorf("field %s: (mcp.options.v1.field).content mime_type and mime_type_field are mutually exclusive", field.Desc.FullName())
+			}
+			if mimeType == "" && mimeTypeField == "" {
+				return nil, fmt.Errorf("field %s: (mcp.options.v1.field).content requires either mime_type or mime_type_field", field.Desc.FullName())
+			}
+
+			var mimeTypeJSON string
+			if mimeType != "" {
+				mediaType, _, err := mime.ParseMediaType(mimeType)
+				if err != nil || !strings.Contains(mediaType, "/") {
+					return nil, fmt.Errorf("field %s: invalid content mime_type %q", field.Desc.FullName(), mimeType)
+				}
+			} else {
+				sibling := msg.Desc.Fields().ByName(protoreflect.Name(mimeTypeField))
+				if sibling == nil {
+					return nil, fmt.Errorf("field %s: content.mime_type_field %q does not exist on message %s", field.Desc.FullName(), mimeTypeField, msgFullName)
+				}
+				if sibling.Kind() != protoreflect.StringKind || sibling.IsList() || sibling.IsMap() {
+					return nil, fmt.Errorf("field %s: content.mime_type_field %q must be a singular string field", field.Desc.FullName(), mimeTypeField)
+				}
+				if sibling.ContainingOneof() != nil && !sibling.ContainingOneof().IsSynthetic() {
+					return nil, fmt.Errorf("field %s: content.mime_type_field %q must not be inside a oneof", field.Desc.FullName(), mimeTypeField)
+				}
+				mimeTypeJSON = sibling.JSONName()
+			}
+
+			mediaByMessage[msgFullName] = append(mediaByMessage[msgFullName], MediaFieldModel{
+				ProtoName:     string(field.Desc.Name()),
+				JSONName:      field.Desc.JSONName(),
+				Kind:          kind,
+				MIMEType:      mimeType,
+				MIMETypeField: mimeTypeField,
+				MIMETypeJSON:  mimeTypeJSON,
+				Repeated:      field.Desc.IsList(),
+			})
+		}
+	}
+
+	return mediaByMessage, nil
 }
 
 func newTypeRef(message *protogen.Message) TypeRef {

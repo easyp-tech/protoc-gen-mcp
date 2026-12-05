@@ -1,5 +1,6 @@
 import Foundation
 import MCP
+import SwiftProtobuf
 import XCTest
 
 @testable import ProtocGenMCPHTTP
@@ -114,8 +115,126 @@ final class ResourceAndNamingTests: XCTestCase {
     }
 
     func testGencodeVersionMismatchFails() {
+        XCTAssertNoThrow(try checkGencodeVersion(MIN_GENCODE_VERSION))
         XCTAssertNoThrow(try checkGencodeVersion(GENCODE_VERSION))
+        XCTAssertThrowsError(try checkGencodeVersion(MIN_GENCODE_VERSION - 1))
         XCTAssertThrowsError(try checkGencodeVersion(GENCODE_VERSION + 1))
+    }
+
+    func testConfiguredServerAcceptsTitleAndInstructions() throws {
+        _ = try newConfiguredServer(
+            name: "demo",
+            version: "v1.2.0",
+            apps: true,
+            title: "Demo Title",
+            instructions: "Use tools carefully."
+        )
+        XCTAssertThrowsError(try newConfiguredServer(name: "", version: "v1.0.0", apps: false))
+    }
+
+    func testMediaFieldsExtractAndStripOutput() async throws {
+        let inputSchema = #"{"type":"object"}"#
+        let outputSchema = #"{"type":"object","properties":{"identifierValue":{"type":"string"}},"additionalProperties":false}"#
+        let shapes = ProtoJSONShapes([
+            "google.protobuf.UninterpretedOption": [
+                ProtoJSONField("identifierValue", default: .string("")),
+            ],
+        ])
+        let imageField = MediaField(
+            jsonName: "stringValue",
+            kind: .image,
+            mimeTypeJSON: "identifierValue"
+        )
+        let audioField = MediaField(
+            jsonName: "stringValue",
+            kind: .audio,
+            mimeType: "audio/wav"
+        )
+
+        let server = try newConfiguredServer(name: "media-test", version: "v1.2.0", apps: false)
+        let fullTool = try RegisteredTool(
+            name: "full",
+            descriptorJSON: #"{}"#,
+            inputSchemaJSON: inputSchema,
+            outputSchemaJSON: outputSchema,
+            mediaFields: [imageField],
+            request: Google_Protobuf_Empty.self,
+            outputType: "google.protobuf.UninterpretedOption",
+            shapes: shapes
+        ) { _, _ in
+            var resp = Google_Protobuf_UninterpretedOption()
+            resp.identifierValue = "image/jpeg"
+            resp.stringValue = Data([0xFF, 0xD8, 0xFF])
+            return resp
+        }
+        let audioTool = try RegisteredTool(
+            name: "audio",
+            descriptorJSON: #"{}"#,
+            inputSchemaJSON: inputSchema,
+            outputSchemaJSON: outputSchema,
+            mediaFields: [audioField],
+            request: Google_Protobuf_Empty.self,
+            outputType: "google.protobuf.UninterpretedOption",
+            shapes: shapes
+        ) { _, _ in
+            var resp = Google_Protobuf_UninterpretedOption()
+            resp.stringValue = Data([0x52, 0x49, 0x46, 0x46])
+            return resp
+        }
+        let emptyTool = try RegisteredTool(
+            name: "empty",
+            descriptorJSON: #"{}"#,
+            inputSchemaJSON: inputSchema,
+            outputSchemaJSON: outputSchema,
+            mediaFields: [imageField],
+            request: Google_Protobuf_Empty.self,
+            outputType: "google.protobuf.UninterpretedOption",
+            shapes: shapes
+        ) { _, _ in
+            Google_Protobuf_UninterpretedOption()
+        }
+        let missingMimeTool = try RegisteredTool(
+            name: "missing_mime",
+            descriptorJSON: #"{}"#,
+            inputSchemaJSON: inputSchema,
+            outputSchemaJSON: outputSchema,
+            mediaFields: [imageField],
+            request: Google_Protobuf_Empty.self,
+            outputType: "google.protobuf.UninterpretedOption",
+            shapes: shapes
+        ) { _, _ in
+            var resp = Google_Protobuf_UninterpretedOption()
+            resp.stringValue = Data([1, 2, 3])
+            return resp
+        }
+        try await addTools(server, [fullTool, audioTool, emptyTool, missingMimeTool])
+        let reg = registry(for: server)
+
+        let full = try await dispatchToolCall(reg, CallTool.Parameters(name: "full", arguments: [:]))
+        XCTAssertNotEqual(full.isError, true)
+        XCTAssertEqual(full.structuredContent, .object(["identifierValue": .string("image/jpeg")]))
+        XCTAssertEqual(full.content.count, 2)
+        if case .image(let data, let mime, _, _) = full.content[1] {
+            XCTAssertEqual(mime, "image/jpeg")
+            XCTAssertEqual(Data(base64Encoded: data), Data([0xFF, 0xD8, 0xFF]))
+        } else {
+            XCTFail("expected image block at content[1], got \(full.content[1])")
+        }
+
+        let audio = try await dispatchToolCall(reg, CallTool.Parameters(name: "audio", arguments: [:]))
+        XCTAssertEqual(audio.content.count, 2)
+        if case .audio(let data, let mime, _, _) = audio.content[1] {
+            XCTAssertEqual(mime, "audio/wav")
+            XCTAssertEqual(Data(base64Encoded: data), Data([0x52, 0x49, 0x46, 0x46]))
+        } else {
+            XCTFail("expected audio block at content[1], got \(audio.content[1])")
+        }
+
+        let empty = try await dispatchToolCall(reg, CallTool.Parameters(name: "empty", arguments: [:]))
+        XCTAssertEqual(empty.content.count, 1)
+
+        let badMime = try await dispatchToolCall(reg, CallTool.Parameters(name: "missing_mime", arguments: [:]))
+        XCTAssertEqual(badMime.isError, true)
     }
 }
 

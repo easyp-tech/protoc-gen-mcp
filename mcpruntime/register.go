@@ -14,6 +14,7 @@ import (
 // ToolAnnotations preserves the protobuf-derived tri-state MCP hints.
 // They are converted to official SDK types during registration.
 type ToolAnnotations struct {
+	Title           string
 	ReadOnlyHint    *bool
 	DestructiveHint *bool
 	IdempotentHint  *bool
@@ -28,6 +29,26 @@ type Icon struct {
 	Theme    string
 }
 
+// ContentKind identifies the MCP media content block emitted for a bytes field.
+type ContentKind string
+
+const (
+	// ContentKindImage emits an MCP ImageContent block.
+	ContentKindImage ContentKind = "image"
+	// ContentKindAudio emits an MCP AudioContent block.
+	ContentKindAudio ContentKind = "audio"
+)
+
+// MediaField describes a top-level tool response bytes or repeated bytes field
+// delivered as MCP media content blocks instead of JSON.
+type MediaField struct {
+	ProtoName     string
+	JSONName      string
+	Kind          ContentKind
+	MIMEType      string
+	MIMETypeField string
+}
+
 // ToolSpec describes a generated typed protobuf-backed MCP tool.
 type ToolSpec[Req proto.Message, Resp proto.Message] struct {
 	Name             string
@@ -40,6 +61,7 @@ type ToolSpec[Req proto.Message, Resp proto.Message] struct {
 	Icons            []Icon
 	AppUI            *AppUI
 	RequiredScopes   []string
+	MediaFields      []MediaField
 	NewRequest       func() Req
 	NewResponse      func() Resp
 	Handler          func(context.Context, Req) (Resp, error)
@@ -57,7 +79,9 @@ func loadSchema(schemaJSON string) (*jsonschema.Schema, *jsonschema.Resolved, er
 	}
 
 	var schema jsonschema.Schema
-	if err := json.Unmarshal([]byte(schemaJSON), &schema); err != nil {
+	decoder := json.NewDecoder(strings.NewReader(schemaJSON))
+	decoder.UseNumber()
+	if err := decoder.Decode(&schema); err != nil {
 		return nil, nil, err
 	}
 

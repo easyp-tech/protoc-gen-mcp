@@ -14,6 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // sdkServerRegistries keeps duplicate-name validation scoped to the SDK server.
@@ -37,11 +38,11 @@ func RegisterSDKProtoTool[Req proto.Message, Resp proto.Message](
 	if spec.NewRequest == nil || spec.NewResponse == nil || spec.Handler == nil {
 		return fmt.Errorf("mcpruntime: tool %q requires request, response and handler constructors", spec.Name)
 	}
-	inputSchema, inputResolved, err := loadSchema(spec.InputSchemaJSON)
+	_, inputResolved, err := loadSchema(spec.InputSchemaJSON)
 	if err != nil {
 		return fmt.Errorf("mcpruntime: tool %q input schema: %w", spec.Name, err)
 	}
-	outputSchema, outputResolved, err := loadSchema(spec.OutputSchemaJSON)
+	_, outputResolved, err := loadSchema(spec.OutputSchemaJSON)
 	if err != nil {
 		return fmt.Errorf("mcpruntime: tool %q output schema: %w", spec.Name, err)
 	}
@@ -62,8 +63,8 @@ func RegisterSDKProtoTool[Req proto.Message, Resp proto.Message](
 		Name:         fullName,
 		Title:        spec.Title,
 		Description:  spec.Description,
-		InputSchema:  inputSchema,
-		OutputSchema: outputSchema,
+		InputSchema:  json.RawMessage(spec.InputSchemaJSON),
+		OutputSchema: json.RawMessage(spec.OutputSchemaJSON),
 		Annotations:  sdkToolAnnotations(spec.Annotations),
 		Icons:        icons,
 	}
@@ -80,6 +81,11 @@ func RegisterSDKProtoTool[Req proto.Message, Resp proto.Message](
 		}
 		tool.Meta = mcp.Meta{"ui": ui.metadata()}
 	}
+	if err := validateMediaFields(spec.Name, spec.MediaFields); err != nil {
+		return err
+	}
+	mediaFields := slices.Clone(spec.MediaFields)
+
 	// Reserve only after all schema and metadata validation succeeds so a
 	// failed registration does not block a subsequent valid attempt.
 	spec.RequiredScopes = slices.Clone(spec.RequiredScopes)
@@ -119,19 +125,146 @@ func RegisterSDKProtoTool[Req proto.Message, Resp proto.Message](
 			response = spec.NewResponse()
 		}
 
-		raw, err := (protojson.MarshalOptions{EmitDefaultValues: true}).Marshal(response)
+		if len(mediaFields) == 0 {
+			raw, err := (protojson.MarshalOptions{EmitDefaultValues: true}).Marshal(response)
+			if err != nil {
+				return nil, fmt.Errorf("mcpruntime: marshal output for tool %q: %w", fullName, err)
+			}
+			if err := validateJSON(raw, outputResolved); err != nil {
+				return nil, fmt.Errorf("mcpruntime: validate output for tool %q: %w", fullName, err)
+			}
+			return &mcp.CallToolResult{
+				Content:           []mcp.Content{&mcp.TextContent{Text: string(raw)}},
+				StructuredContent: json.RawMessage(raw),
+			}, nil
+		}
+
+		mediaBlocks, toolErr, err := extractMediaContent(fullName, response, mediaFields)
 		if err != nil {
-			return nil, fmt.Errorf("mcpruntime: marshal output for tool %q: %w", fullName, err)
+			return nil, err
+		}
+		if toolErr != nil {
+			return sdkToolError(toolErr), nil
+		}
+
+		raw, err := marshalOutputWithoutMedia(fullName, response, mediaFields)
+		if err != nil {
+			return nil, err
 		}
 		if err := validateJSON(raw, outputResolved); err != nil {
 			return nil, fmt.Errorf("mcpruntime: validate output for tool %q: %w", fullName, err)
 		}
+		content := make([]mcp.Content, 0, 1+len(mediaBlocks))
+		content = append(content, &mcp.TextContent{Text: string(raw)})
+		content = append(content, mediaBlocks...)
 		return &mcp.CallToolResult{
-			Content:           []mcp.Content{&mcp.TextContent{Text: string(raw)}},
+			Content:           content,
 			StructuredContent: json.RawMessage(raw),
 		}, nil
 	})
 	return nil
+}
+
+func validateMediaFields(toolName string, fields []MediaField) error {
+	for _, mf := range fields {
+		if strings.TrimSpace(mf.ProtoName) == "" || strings.TrimSpace(mf.JSONName) == "" {
+			return fmt.Errorf("mcpruntime: tool %q media field requires proto and JSON names", toolName)
+		}
+		if mf.Kind != ContentKindImage && mf.Kind != ContentKindAudio {
+			return fmt.Errorf("mcpruntime: tool %q media field %q has unsupported kind %q", toolName, mf.ProtoName, mf.Kind)
+		}
+		hasStatic := strings.TrimSpace(mf.MIMEType) != ""
+		hasField := strings.TrimSpace(mf.MIMETypeField) != ""
+		if hasStatic == hasField {
+			return fmt.Errorf("mcpruntime: tool %q media field %q requires exactly one of MIMEType or MIMETypeField", toolName, mf.ProtoName)
+		}
+	}
+	return nil
+}
+
+func extractMediaContent(toolName string, response proto.Message, fields []MediaField) ([]mcp.Content, error, error) {
+	msg := response.ProtoReflect()
+	desc := msg.Descriptor()
+	var blocks []mcp.Content
+
+	for _, mf := range fields {
+		fd := desc.Fields().ByName(protoreflect.Name(mf.ProtoName))
+		if fd == nil {
+			return nil, nil, fmt.Errorf("mcpruntime: tool %q media field %q not found on %s", toolName, mf.ProtoName, desc.FullName())
+		}
+
+		var blobs [][]byte
+		if fd.IsList() {
+			list := msg.Get(fd).List()
+			for i := 0; i < list.Len(); i++ {
+				if b := list.Get(i).Bytes(); len(b) > 0 {
+					blobs = append(blobs, slices.Clone(b))
+				}
+			}
+		} else if !fd.HasPresence() || msg.Has(fd) {
+			if b := msg.Get(fd).Bytes(); len(b) > 0 {
+				blobs = append(blobs, slices.Clone(b))
+			}
+		}
+
+		if len(blobs) == 0 {
+			continue
+		}
+
+		mimeType := strings.TrimSpace(mf.MIMEType)
+		if mf.MIMETypeField != "" {
+			mfd := desc.Fields().ByName(protoreflect.Name(mf.MIMETypeField))
+			if mfd == nil {
+				return nil, nil, fmt.Errorf("mcpruntime: tool %q mime_type_field %q not found on %s", toolName, mf.MIMETypeField, desc.FullName())
+			}
+			if !mfd.HasPresence() || msg.Has(mfd) {
+				mimeType = strings.TrimSpace(msg.Get(mfd).String())
+			}
+			if mimeType == "" {
+				return nil, fmt.Errorf("tool %q: media field %q has non-empty data but %q is empty", toolName, mf.ProtoName, mf.MIMETypeField), nil
+			}
+		}
+
+		for _, b := range blobs {
+			switch mf.Kind {
+			case ContentKindImage:
+				blocks = append(blocks, &mcp.ImageContent{Data: b, MIMEType: mimeType})
+			case ContentKindAudio:
+				blocks = append(blocks, &mcp.AudioContent{Data: b, MIMEType: mimeType})
+			}
+		}
+	}
+
+	return blocks, nil, nil
+}
+
+func marshalOutputWithoutMedia(toolName string, response proto.Message, fields []MediaField) ([]byte, error) {
+	cloned := proto.Clone(response)
+	refl := cloned.ProtoReflect()
+	desc := refl.Descriptor()
+	for _, mf := range fields {
+		if fd := desc.Fields().ByName(protoreflect.Name(mf.ProtoName)); fd != nil {
+			refl.Clear(fd)
+		}
+	}
+
+	raw, err := (protojson.MarshalOptions{EmitDefaultValues: true}).Marshal(cloned)
+	if err != nil {
+		return nil, fmt.Errorf("mcpruntime: marshal output for tool %q: %w", toolName, err)
+	}
+
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return nil, fmt.Errorf("mcpruntime: parse output JSON for tool %q: %w", toolName, err)
+	}
+	for _, mf := range fields {
+		delete(obj, mf.JSONName)
+	}
+	stripped, err := json.Marshal(obj)
+	if err != nil {
+		return nil, fmt.Errorf("mcpruntime: encode output JSON for tool %q: %w", toolName, err)
+	}
+	return stripped, nil
 }
 
 func sdkToolError(err error) *mcp.CallToolResult {
@@ -146,6 +279,7 @@ func sdkToolAnnotations(a *ToolAnnotations) *mcp.ToolAnnotations {
 		return nil
 	}
 	result := &mcp.ToolAnnotations{
+		Title:           a.Title,
 		DestructiveHint: a.DestructiveHint,
 		OpenWorldHint:   a.OpenWorldHint,
 	}

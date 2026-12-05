@@ -35,6 +35,10 @@ func renderGoFile(plugin *protogen.Plugin, model FileModel) error {
 			seen[r.SourceFile] = true
 		}
 	}
+	if model.Factory.InstructionsFile != "" && !seen[model.Factory.InstructionsFile] {
+		assets = append(assets, model.Factory.InstructionsFile)
+		seen[model.Factory.InstructionsFile] = true
+	}
 	if len(assets) > 0 {
 		sort.Strings(assets)
 		generated.P("//go:embed ", strings.Join(assets, " "))
@@ -130,6 +134,29 @@ func renderGoFile(plugin *protogen.Plugin, model FileModel) error {
 					generated.P(quote(visibility), ",")
 				}
 				generated.P("},")
+				generated.P("},")
+			}
+			if len(method.MediaFields) > 0 {
+				mediaFieldIdent := generated.QualifiedGoIdent(mcpruntimeImport.Ident("MediaField"))
+				generated.P("MediaFields: []", mediaFieldIdent, "{")
+				for _, mf := range method.MediaFields {
+					kindIdent := generated.QualifiedGoIdent(mcpruntimeImport.Ident("ContentKindImage"))
+					if mf.Kind == MediaKindAudio {
+						kindIdent = generated.QualifiedGoIdent(mcpruntimeImport.Ident("ContentKindAudio"))
+					}
+					parts := []string{
+						"ProtoName: " + quote(mf.ProtoName),
+						"JSONName: " + quote(mf.JSONName),
+						"Kind: " + kindIdent,
+					}
+					if mf.MIMEType != "" {
+						parts = append(parts, "MIMEType: "+quote(mf.MIMEType))
+					}
+					if mf.MIMETypeField != "" {
+						parts = append(parts, "MIMETypeField: "+quote(mf.MIMETypeField))
+					}
+					generated.P("{", strings.Join(parts, ", "), "},")
+				}
 				generated.P("},")
 			}
 			generated.P("NewRequest: func() *", inputType, " { return &", inputType, "{} },")
@@ -538,8 +565,7 @@ func stringifyAnnotations(generated *protogen.GeneratedFile, ann *mcpoptionsv1.T
 		fields = append(fields, fmt.Sprintf("OpenWorldHint: %s(%t),", protoBoolIdent, *ann.OpenWorldHint))
 	}
 	if ann.Title != "" {
-		protoStringIdent := generated.QualifiedGoIdent(protogen.GoImportPath("google.golang.org/protobuf/proto").Ident("String"))
-		fields = append(fields, fmt.Sprintf("Title: %s(%q),", protoStringIdent, ann.Title))
+		fields = append(fields, fmt.Sprintf("Title: %q,", ann.Title))
 	}
 
 	if len(fields) == 0 {

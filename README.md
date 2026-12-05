@@ -71,9 +71,10 @@ Takeaways from the measurements:
 | Primitive | Go | Python | Kotlin | Java | TypeScript | Swift |
 |-----------|:--:|:------:|:------:|:----:|:----------:|:-----:|
 | **Tools** | ✅ Full | ✅ Full | ✅ Full | ✅ Full | ✅ Full | ✅ Full |
+| **Tool media (`ImageContent` / `AudioContent`)** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Prompts** | ✅ Full | ✅ Full | ✅ Full | ✅ Full | ✅ Full | ✅ Full |
 | **Resources** | ✅ Full | ✅ Full | ✅ Full | ✅ Full | ✅ Full | ✅ Full |
-| **Protobuf server factory** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Protobuf server factory (`title`, `instructions`)** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **MCP Apps UI / CSP** | ✅ | ✅ | ✅¹ | ✅¹ | ✅ | ✅ |
 | **Markdown, HTML, binary resources** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **OAuth/JWKS and tool scopes** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -107,19 +108,19 @@ for Java, `io.modelcontextprotocol:kotlin-sdk-server` for Kotlin, and
 ## Install
 
 The latest release is
-[v1.1.0](https://github.com/easyp-tech/protoc-gen-mcp/releases/tag/v1.1.0).
+[v1.2.0](https://github.com/easyp-tech/protoc-gen-mcp/releases/tag/v1.2.0).
 Install the prebuilt binary with SHA-256 checksum verification (Linux, macOS, and CI/CD):
 
 ```bash
 curl -fsSL https://easyp.tech/install-mcp.sh | sh
 # or pin a release and destination directory:
-curl -fsSL https://easyp.tech/install-mcp.sh | sh -s -- -b /usr/local/bin v1.1.0
+curl -fsSL https://easyp.tech/install-mcp.sh | sh -s -- -b /usr/local/bin v1.2.0
 ```
 
 Or build from source with Go 1.26+:
 
 ```bash
-go install github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0
+go install github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0
 ```
 
 Prebuilt archives are also published on the release page:
@@ -208,7 +209,7 @@ generate:
       out: .
       opts:
         paths: source_relative
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0"]
+    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
       out: .
       opts:
         paths: source_relative
@@ -216,7 +217,7 @@ generate:
     - name: python
       with_imports: true
       out: .
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0"]
+    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
       out: .
       opts:
         lang: python
@@ -229,7 +230,7 @@ generate:
       out: src/generated/main/java
     - name: kotlin # Kotlin only
       out: src/generated/main/kotlin
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0"]
+    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
       out: src/generated/main/java # src/generated/main/kotlin for lang=kotlin
       opts:
         paths: source_relative
@@ -241,14 +242,14 @@ generate:
       opts:
         target: ts
         import_extension: js
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0"]
+    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
       out: src/generated
       opts:
         lang: typescript
     # Swift: protoc-gen-swift must be on PATH
     - name: swift
       out: Sources/App/Generated
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.1.0"]
+    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
       out: Sources/App/Generated
       opts:
         paths: source_relative
@@ -329,7 +330,7 @@ Language notes:
   (swift-protobuf 1.39+), in the same module. The runtime ships from this
   repository as a Swift package resolved by git, like the Go module, so no
   registry is involved:
-  `.package(url: "https://github.com/easyp-tech/protoc-gen-mcp.git", from: "1.1.0")`,
+  `.package(url: "https://github.com/easyp-tech/protoc-gen-mcp.git", from: "1.2.0")`,
   with the products
   `ProtocGenMCPRuntime` and, for files with a server option,
   `ProtocGenMCPHTTP`. Handlers are `Sendable` protocols with `async throws`
@@ -353,8 +354,8 @@ Every GitHub release carries the Python wheel and the npm tarball, so
 install them straight from the release:
 
 ```bash
-pip install https://github.com/easyp-tech/protoc-gen-mcp/releases/download/v1.1.0/protoc_gen_mcp_runtime-1.1.0-py3-none-any.whl
-npm install https://github.com/easyp-tech/protoc-gen-mcp/releases/download/v1.1.0/easyp-tech-protoc-gen-mcp-runtime-1.1.0.tgz
+pip install https://github.com/easyp-tech/protoc-gen-mcp/releases/download/v1.2.0/protoc_gen_mcp_runtime-1.2.0-py3-none-any.whl
+npm install https://github.com/easyp-tech/protoc-gen-mcp/releases/download/v1.2.0/easyp-tech-protoc-gen-mcp-runtime-1.2.0.tgz
 ```
 
 The JVM runtimes (`tech.easyp:protoc-gen-mcp-runtime`,
@@ -409,8 +410,15 @@ capabilities themselves.
 At runtime the generated code validates arguments against the input schema,
 unmarshals them with ProtoJSON, calls your handler, marshals the response with
 ProtoJSON, validates it against the output schema, and returns it as both
-`structuredContent` and text content. Handler errors become tool results with
-`isError: true`.
+`structuredContent` and text content. When a top-level response `bytes` or
+`repeated bytes` field carries `[(mcp.options.v1.field).content = { ... }]`,
+the field is excluded from `outputSchema`, `structuredContent`, and the JSON
+`TextContent`, and each non-empty byte slice is appended to `content` as a
+native MCP `ImageContent` (`CONTENT_KIND_IMAGE`) or `AudioContent`
+(`CONTENT_KIND_AUDIO`) block with its static `mime_type` or dynamic sibling
+`mime_type_field` (returning `isError: true` if non-empty bytes arrive with an
+empty dynamic MIME type). Handler errors become tool results with
+`isError: true`. See [examples/13_media_mcp](examples/13_media_mcp/README.md).
 
 Minimal Go server:
 
@@ -461,11 +469,16 @@ mux.Handle("/mcp", http.NewCrossOriginProtection().Handler(handler))
 _ = http.ListenAndServe("127.0.0.1:8080", mux)
 ```
 
-That endpoint is **unprotected**. For public servers, declare the file-level
-`(mcp.options.v1.server)` option instead: it carries name, version, MCP Apps
-capabilities and OAuth resource-server settings, and the generator emits a
-typed `New<File>MCPServer(ctx, handlers)` factory plus
-`New<File>MCPHTTPHandler(server, verifier)`. OAuth verifies RS256 access JWTs
+That endpoint is **unprotected**. For configured stdio or public HTTP servers,
+declare the file-level `(mcp.options.v1.server)` option instead: it carries
+`name`, `title`, `version`, `instructions` or `instructions_file` (embedded via
+`go:embed` in Go), MCP Apps capabilities, and OAuth resource-server settings.
+The generator emits a typed `New<File>MCPServer(ctx, handlers, opts...)` factory
+plus `New<File>MCPHTTPHandler(server, verifier)`. Pass optional
+`mcpruntime.ServerOption` customizers (`WithLogger`, `WithServerOptions`,
+`WithReceivingMiddleware`, `WithSendingMiddleware`, `WithTitle`,
+`WithInstructions`) to configure logging or SDK middleware without losing
+protobuf-declared `instructions` or MCP Apps capabilities. OAuth verifies RS256 access JWTs
 against a configured HTTPS JWKS endpoint, issuer and audience, or calls your
 own `auth.TokenVerifier`. Per-RPC `required_scopes` add authorization; a
 missing scope returns HTTP 403 `insufficient_scope` before dispatch, so SDK
@@ -514,8 +527,11 @@ Import `mcp/options/v1/options.proto` to control generation. The proto file
 documents every field; this is the summary.
 
 - **File** `option (mcp.options.v1.server)`: `name` (default: the proto
-  basename), `version` (default `v0.0.1`), `apps.enabled` (unset follows
-  whether the file uses MCP Apps), and `oauth` with `resource_url`,
+  basename), `title` (human-readable `Implementation.Title`), `version`
+  (default `v0.0.1`), `instructions` or mutually exclusive `instructions_file`
+  (relative UTF-8 path embedded via `go:embed` in Go; supplied via
+  `<File>MCPHandlers.instructions` on other targets), `apps.enabled` (unset
+  follows whether the file uses MCP Apps), and `oauth` with `resource_url`,
   `authorization_servers`, `scopes`, `issuer`, `jwks_uri`, `audience` and
   `mcp_path` (default `/mcp`). Every target then generates the file's server
   factory and Streamable HTTP handler.
@@ -528,11 +544,15 @@ documents every field; this is the summary.
   `required_scopes` for per-tool OAuth scopes. Omitted hints stay omitted;
   some clients render their own defaults, so set hints such as
   `destructive_hint: false` explicitly when it matters.
-- **Field** `[(mcp.options.v1.field)]`: `description`, typed `examples`,
-  `default_value`, string constraints (`pattern`, `format`, `min_length`,
-  `max_length`), number constraints (`minimum`, `maximum`,
-  `exclusive_minimum`, `exclusive_maximum`, `multiple_of`), array constraints
-  (`min_items`, `max_items`, `unique_items`), `read_only`.
+- **Field** `[(mcp.options.v1.field)]`: `description`, typed `examples` and
+  `default_value` (including exact 64-bit `integer_value`), string constraints
+  (`pattern`, `format`, `min_length`, `max_length`), number constraints
+  (`minimum`, `maximum`, `exclusive_minimum`, `exclusive_maximum`,
+  `multiple_of`), array constraints (`min_items`, `max_items`, `unique_items`),
+  `read_only`, and `content` (`ContentOptions`: `kind` =
+  `CONTENT_KIND_IMAGE` / `CONTENT_KIND_AUDIO`, plus exactly one of `mime_type`
+  or `mime_type_field`) on top-level response `bytes` / `repeated bytes` fields
+  to emit MCP `ImageContent` / `AudioContent` blocks instead of ProtoJSON base64.
 - **Message** `option (mcp.options.v1.message)`: `title`, `description`,
   `examples`. **Enum** `option (mcp.options.v1.enum)`: `title`,
   `description`. **Enum value** `[(mcp.options.v1.enum_value)]`:

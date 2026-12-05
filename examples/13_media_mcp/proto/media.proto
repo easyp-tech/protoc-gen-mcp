@@ -1,0 +1,136 @@
+syntax = "proto3";
+
+package archive.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/examples/13_media_mcp/proto;archivev1";
+
+import "mcp/options/v1/options.proto";
+
+// File-scoped server config declares title and instructions reported during MCP initialization.
+option (mcp.options.v1.server) = {
+  name: "historical-archive"
+  title: "Historical Archive Reader"
+  version: "v1.2.0"
+  instructions: "Search the catalog first with archive_SearchCatalog, then call archive_GetPageImage with a record_id and 1-based page number to inspect digitized page scans."
+};
+
+// ArchiveAPI exposes digitized historical archive search and page-scan tools.
+service ArchiveAPI {
+  option (mcp.options.v1.service) = {
+    namespace: "archive"
+    description: "Search digitized historical books and newspapers and fetch page scans."
+  };
+
+  // SearchCatalog searches digitized archive records by keyword.
+  rpc SearchCatalog(SearchCatalogRequest) returns (SearchCatalogResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Search archive catalog"
+      description: "Find digitized historical volumes and newspapers by query."
+      annotations: {
+        title: "Search catalog"
+        read_only_hint: true
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+
+  // GetPageImage returns metadata plus a digitized page scan as an MCP ImageContent block.
+  rpc GetPageImage(GetPageImageRequest) returns (GetPageImageResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get digitized page image"
+      description: "Fetch a digitized page scan together with its metadata and dimensions."
+      annotations: {
+        title: "View digitized page scan"
+        read_only_hint: true
+        idempotent_hint: true
+        open_world_hint: false
+      }
+    };
+  }
+}
+
+// SearchCatalogRequest carries a query and optional result limit.
+message SearchCatalogRequest {
+  // query is a substring matched against archival titles and years.
+  string query = 1 [(mcp.options.v1.field) = {
+    description: "Keyword to match against archive record titles."
+    examples: [{ string_value: "gazette" }]
+    min_length: 1
+  }];
+
+  // limit bounds the maximum number of returned records.
+  int32 limit = 2 [(mcp.options.v1.field) = {
+    description: "Maximum number of matching catalog entries to return."
+    default_value: { integer_value: 10 }
+    examples: [{ integer_value: 10 }, { integer_value: 25 }]
+    minimum: 1
+    maximum: 100
+  }];
+}
+
+// CatalogEntry describes one digitized archival volume.
+message CatalogEntry {
+  // record_id uniquely identifies the volume.
+  string record_id = 1;
+
+  // title is the publication title.
+  string title = 2;
+
+  // year is the publication year.
+  int32 year = 3;
+
+  // page_count is the total number of scanned pages.
+  int32 page_count = 4;
+}
+
+// SearchCatalogResponse returns matching archive catalog entries.
+message SearchCatalogResponse {
+  // entries lists matching digitized volumes.
+  repeated CatalogEntry entries = 1;
+}
+
+// GetPageImageRequest identifies the record and page to retrieve.
+message GetPageImageRequest {
+  // record_id identifies the digitized volume.
+  string record_id = 1 [(mcp.options.v1.field) = {
+    description: "Archival record identifier returned by archive_SearchCatalog."
+    examples: [{ string_value: "spb-gazette-1895" }]
+    min_length: 1
+  }];
+
+  // page is the 1-based page number to fetch.
+  int32 page = 2 [(mcp.options.v1.field) = {
+    description: "1-based page number inside the digitized volume."
+    default_value: { integer_value: 1 }
+    examples: [{ integer_value: 1 }, { integer_value: 42 }]
+    minimum: 1
+  }];
+}
+
+// GetPageImageResponse returns page metadata and the scan image as MCP ImageContent.
+message GetPageImageResponse {
+  // record_id echoes the requested archival volume identifier.
+  string record_id = 1;
+
+  // page echoes the requested 1-based page number.
+  int32 page = 2;
+
+  // image holds raw encoded image bytes emitted as an MCP ImageContent block.
+  bytes image = 3 [(mcp.options.v1.field).content = {
+    kind: CONTENT_KIND_IMAGE
+    mime_type_field: "mime_type"
+  }];
+
+  // mime_type carries the runtime MIME type for the scan image (for example, image/png).
+  string mime_type = 4;
+
+  // width is the scan width in pixels.
+  int32 width = 5;
+
+  // height is the scan height in pixels.
+  int32 height = 6;
+
+  // url is an optional canonical URL pointing to the digitized page.
+  optional string url = 7;
+}

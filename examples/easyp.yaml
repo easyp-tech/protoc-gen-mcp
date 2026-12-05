@@ -38,6 +38,7 @@ lint:
 
   ignore:
     - 12_cloud_ops_mcp
+    - 13_media_mcp
 
   enum_zero_value_suffix: NONE
   service_suffix: API

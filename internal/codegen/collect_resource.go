@@ -165,12 +165,16 @@ func extractTemplateParams(msgFullName, uriTemplate string) ([]ResourceParamMode
 }
 
 func validateEmbedFile(name string) error {
+	return validateEmbedPath("source_file", name)
+}
+
+func validateEmbedPath(optionName, name string) error {
 	if !fs.ValidPath(name) || path.Clean(name) != name || strings.ContainsAny(name, "*?[\\] \t\r\n") {
-		return fmt.Errorf("source_file %q is not a valid relative Go embed path", name)
+		return fmt.Errorf("%s %q is not a valid relative Go embed path", optionName, name)
 	}
 	for _, segment := range strings.Split(name, "/") {
 		if segment == "" || strings.HasPrefix(segment, ".") || strings.HasPrefix(segment, "_") {
-			return fmt.Errorf("source_file %q uses an unsupported Go embed path segment", name)
+			return fmt.Errorf("%s %q uses an unsupported Go embed path segment", optionName, name)
 		}
 	}
 	return nil

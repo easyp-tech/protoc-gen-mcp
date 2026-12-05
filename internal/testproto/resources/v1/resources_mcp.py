@@ -89,7 +89,7 @@ class PlainData:
     key: str
     value: str
 
-protoc_gen_mcp_runtime.check_gencode_version(1)
+protoc_gen_mcp_runtime.check_gencode_version(2)
 
 def _enum_from_pb(enum_type: type[enum.IntEnum], value: int) -> enum.IntEnum:
     return enum_type(value)
@@ -378,7 +378,7 @@ class ResourcesMCPHandlers:
 
 def create_resources_mcp_server(handlers: ResourcesMCPHandlers) -> protoc_gen_mcp_runtime.ConfiguredServer:
     """Builds the server declared by internal/testproto/resources/v1/resources.proto and registers its primitives."""
-    server = protoc_gen_mcp_runtime.new_configured_server("resource-fixture-server", "v1.0.0", apps=True)
+    server = protoc_gen_mcp_runtime.new_configured_server("resource-fixture-server", "v1.0.0", apps=True, title="Resource Fixture Server", instructions="Inspect server status, documents, and UI resources.")
     register_resources_resources(server, handlers.resources)
     return server
 

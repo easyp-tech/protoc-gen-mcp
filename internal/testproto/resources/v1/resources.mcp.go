@@ -248,8 +248,13 @@ type ResourcesMCPHandlers struct {
 }
 
 // NewResourcesMCPServer constructs and populates an official MCP SDK server.
-func NewResourcesMCPServer(ctx context.Context, handlers ResourcesMCPHandlers) (*mcp.Server, error) {
-	server, err := mcpruntime.NewConfiguredServer("resource-fixture-server", "v1.0.0", true)
+func NewResourcesMCPServer(ctx context.Context, handlers ResourcesMCPHandlers, opts ...mcpruntime.ServerOption) (*mcp.Server, error) {
+	serverOpts := []mcpruntime.ServerOption{
+		mcpruntime.WithTitle("Resource Fixture Server"),
+		mcpruntime.WithInstructions("Inspect server status, documents, and UI resources."),
+	}
+	serverOpts = append(serverOpts, opts...)
+	server, err := mcpruntime.NewConfiguredServer("resource-fixture-server", "v1.0.0", true, serverOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -276,8 +281,8 @@ func RegisterFile_internal_testproto_resources_v1_resources_protoResources(ctx c
 type File_internal_testproto_resources_v1_resources_protoMCPHandlers = ResourcesMCPHandlers
 
 // Deprecated: use NewResourcesMCPServer.
-func NewFile_internal_testproto_resources_v1_resources_protoMCPServer(ctx context.Context, handlers ResourcesMCPHandlers) (*mcp.Server, error) {
-	return NewResourcesMCPServer(ctx, handlers)
+func NewFile_internal_testproto_resources_v1_resources_protoMCPServer(ctx context.Context, handlers ResourcesMCPHandlers, opts ...mcpruntime.ServerOption) (*mcp.Server, error) {
+	return NewResourcesMCPServer(ctx, handlers, opts...)
 }
 
 // Deprecated: use NewResourcesMCPHTTPHandler.

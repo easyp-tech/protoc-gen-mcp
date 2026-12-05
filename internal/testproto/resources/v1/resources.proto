@@ -9,7 +9,9 @@ import "mcp/options/v1/options.proto";
 // File-scoped server metadata drives the generated server/HTTP factories.
 option (mcp.options.v1.server) = {
   name: "resource-fixture-server"
+  title: "Resource Fixture Server"
   version: "v1.0.0"
+  instructions: "Inspect server status, documents, and UI resources."
   apps: { enabled: true }
 };
 

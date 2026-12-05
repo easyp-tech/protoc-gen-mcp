@@ -1,7 +1,10 @@
-/// Bumped whenever generated code needs a newer runtime API.
-public let GENCODE_VERSION = 1
+/// Lowest generated-code API version accepted by this runtime.
+public let MIN_GENCODE_VERSION = 1
 
-/// The runtime cannot serve code generated for a different runtime API.
+/// Bumped whenever generated code needs a newer runtime API.
+public let GENCODE_VERSION = 2
+
+/// The runtime cannot serve code generated for an unsupported runtime API.
 public struct GencodeVersionMismatch: Error, CustomStringConvertible {
     public let generated: Int
 
@@ -11,9 +14,9 @@ public struct GencodeVersionMismatch: Error, CustomStringConvertible {
     }
 }
 
-/// Fails registration when generated code targets a different runtime API.
+/// Fails registration when generated code targets an unsupported runtime API.
 public func checkGencodeVersion(_ version: Int) throws {
-    if version != GENCODE_VERSION {
+    if version < MIN_GENCODE_VERSION || version > GENCODE_VERSION {
         throw GencodeVersionMismatch(generated: version)
     }
 }
