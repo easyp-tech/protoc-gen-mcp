@@ -115,8 +115,8 @@ checked in, so **you do not need Easyp to run the example**. To regenerate,
 use the Easyp version that CI pins in `.github/workflows/tests.yml`:
 
 ```bash
-go install github.com/easyp-tech/easyp/cmd/easyp@v0.15.2-rc1
-export PATH="$(go env GOPATH)/bin:$PATH"
+curl -fsSL https://easyp.tech/install.sh | sh -s -- v0.17.0
+export PATH="$HOME/.local/bin:$PATH"
 easyp --cfg easyp.showcase.yaml generate -p examples/11_protobuf_first_mcp/proto -r .
 go test ./examples/11_protobuf_first_mcp/...
 ```

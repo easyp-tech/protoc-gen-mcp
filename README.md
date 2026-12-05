@@ -117,12 +117,6 @@ curl -fsSL https://easyp.tech/install-mcp.sh | sh
 curl -fsSL https://easyp.tech/install-mcp.sh | sh -s -- -b /usr/local/bin v1.2.0
 ```
 
-Or build from source with Go 1.26+:
-
-```bash
-go install github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0
-```
-
 Prebuilt archives are also published on the release page:
 `protoc-gen-mcp-<version>-<os>-<arch>.tar.gz` for `linux` and `darwin`
 and `protoc-gen-mcp-<version>-windows-<arch>.zip`, each for `amd64` and
