@@ -52,7 +52,7 @@ import tech.easyp.mcp.runtime.kotlin.toolName
 
 @Suppress("unused")
 private val protocGenMcpRuntimeInit: Unit = run {
-    checkGencodeVersion(1)
+    checkGencodeVersion(2)
     registerProtoFiles(Resources.getDescriptor())
 }
 
@@ -175,6 +175,8 @@ suspend fun newResourcesMCPServer(handlers: ResourcesMCPHandlers): Server {
         name = "resource-fixture-server",
         version = "v1.0.0",
         apps = true,
+        title = "Resource Fixture Server",
+        instructions = "Inspect server status, documents, and UI resources.",
     )
     registerResourcesResources(server, handlers.resources)
     return server

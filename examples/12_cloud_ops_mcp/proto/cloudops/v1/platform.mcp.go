@@ -16,8 +16,8 @@ type PlatformMCPHandlers struct {
 }
 
 // NewPlatformMCPServer constructs and populates an official MCP SDK server.
-func NewPlatformMCPServer(ctx context.Context, handlers PlatformMCPHandlers) (*mcp.Server, error) {
-	server, err := mcpruntime.NewConfiguredServer("cloudops-mcp", "v1.1.0", true)
+func NewPlatformMCPServer(ctx context.Context, handlers PlatformMCPHandlers, opts ...mcpruntime.ServerOption) (*mcp.Server, error) {
+	server, err := mcpruntime.NewConfiguredServer("cloudops-mcp", "v1.1.0", true, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -45,8 +45,8 @@ func NewPlatformMCPHTTPHandler(server *mcp.Server, verifier auth.TokenVerifier) 
 type File_cloudops_v1_platform_protoMCPHandlers = PlatformMCPHandlers
 
 // Deprecated: use NewPlatformMCPServer.
-func NewFile_cloudops_v1_platform_protoMCPServer(ctx context.Context, handlers PlatformMCPHandlers) (*mcp.Server, error) {
-	return NewPlatformMCPServer(ctx, handlers)
+func NewFile_cloudops_v1_platform_protoMCPServer(ctx context.Context, handlers PlatformMCPHandlers, opts ...mcpruntime.ServerOption) (*mcp.Server, error) {
+	return NewPlatformMCPServer(ctx, handlers, opts...)
 }
 
 // Deprecated: use NewPlatformMCPHTTPHandler.

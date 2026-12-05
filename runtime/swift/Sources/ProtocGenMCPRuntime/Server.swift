@@ -9,14 +9,30 @@ public let appExtensionID = "io.modelcontextprotocol/ui"
 public let appHTMLMIMEType = "text/html;profile=mcp-app"
 
 /// Mirrors mcpruntime.NewConfiguredServer: a server with the proto-declared
-/// implementation info. Generated registrations enable the tools, prompts and
+/// implementation info (including optional title), instructions, and
+/// configuration. Generated registrations enable the tools, prompts and
 /// resources capabilities they need. Start it with ``serve(_:transport:)`` so
 /// MCP Apps is advertised when apps is true.
-public func newConfiguredServer(name: String, version: String, apps: Bool) throws -> Server {
+public func newConfiguredServer(
+    name: String,
+    version: String,
+    apps: Bool,
+    title: String? = nil,
+    instructions: String? = nil,
+    configuration: Server.Configuration = .default
+) throws -> Server {
     if name.isEmpty {
         throw RuntimeError("mcpruntime: configured server needs a name")
     }
-    let server = Server(name: name, version: version.isEmpty ? "v0.0.1" : version)
+    let resolvedTitle = (title?.isEmpty == true) ? nil : title
+    let resolvedInstructions = (instructions?.isEmpty == true) ? nil : instructions
+    let server = Server(
+        name: name,
+        version: version.isEmpty ? "v0.0.1" : version,
+        title: resolvedTitle,
+        instructions: resolvedInstructions,
+        configuration: configuration
+    )
     registry(for: server).apps = apps
     return server
 }

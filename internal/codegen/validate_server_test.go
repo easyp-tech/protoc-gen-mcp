@@ -71,7 +71,7 @@ message App {
 			source := string(generatedFileContent(t, plugin, "test/v1/app.mcp.go"))
 			for _, marker := range []string{
 				"func NewFile_test_v1_app_protoMCPServer(",
-				`NewConfiguredServer("app.proto", "v0.0.1", true)`,
+				`NewConfiguredServer("app.proto", "v0.0.1", true, opts...)`,
 			} {
 				if !strings.Contains(source, marker) {
 					t.Errorf("generated App server is missing %q", marker)

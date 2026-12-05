@@ -53,8 +53,8 @@ type ServerConfigMCPHandlers struct {
 }
 
 // NewServerConfigMCPServer constructs and populates an official MCP SDK server.
-func NewServerConfigMCPServer(ctx context.Context, handlers ServerConfigMCPHandlers) (*mcp.Server, error) {
-	server, err := mcpruntime.NewConfiguredServer("secure-example", "v2.0.0", false)
+func NewServerConfigMCPServer(ctx context.Context, handlers ServerConfigMCPHandlers, opts ...mcpruntime.ServerOption) (*mcp.Server, error) {
+	server, err := mcpruntime.NewConfiguredServer("secure-example", "v2.0.0", false, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -85,8 +85,8 @@ func NewServerConfigMCPHTTPHandler(server *mcp.Server, verifier auth.TokenVerifi
 type File_internal_testproto_config_v1_server_config_protoMCPHandlers = ServerConfigMCPHandlers
 
 // Deprecated: use NewServerConfigMCPServer.
-func NewFile_internal_testproto_config_v1_server_config_protoMCPServer(ctx context.Context, handlers ServerConfigMCPHandlers) (*mcp.Server, error) {
-	return NewServerConfigMCPServer(ctx, handlers)
+func NewFile_internal_testproto_config_v1_server_config_protoMCPServer(ctx context.Context, handlers ServerConfigMCPHandlers, opts ...mcpruntime.ServerOption) (*mcp.Server, error) {
+	return NewServerConfigMCPServer(ctx, handlers, opts...)
 }
 
 // Deprecated: use NewServerConfigMCPHTTPHandler.

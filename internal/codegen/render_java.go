@@ -14,12 +14,26 @@ import (
 
 // jvmGencodeVersion must match GENCODE_VERSION in the Java and Kotlin
 // runtimes under runtime/jvm.
-const jvmGencodeVersion = "1"
+const jvmGencodeVersion = "2"
+
+func jvmGencodeVersionForModel(model JVMFileModel) string {
+	for _, service := range model.Services {
+		for _, method := range service.Methods {
+			if len(method.MediaFields) > 0 {
+				return jvmGencodeVersion
+			}
+		}
+	}
+	if gencodeVersionFor(false, model.Factory) == "2" {
+		return jvmGencodeVersion
+	}
+	return "1"
+}
 
 // javaRuntimeTypes and javaRuntimeFunctions are the McpRuntime members that
 // generated Java sidecars use.
 var (
-	javaRuntimeTypes     = []string{"RegisteredPrompt", "RegisteredResource", "RegisteredResourceTemplate", "RegisteredTool", "ServerToolRegistry"}
+	javaRuntimeTypes     = []string{"MediaField", "RegisteredPrompt", "RegisteredResource", "RegisteredResourceTemplate", "RegisteredTool", "ServerToolRegistry"}
 	javaRuntimeFunctions = []string{"compileUriTemplate", "iconMap", "installSessionFactory", "loadSchema", "normalizeNamespace", "registryFor", "resourceContents", "resourceList", "resourceListing", "toolAnnotationsMapOrNull", "toolExecutionMapOrNull", "toolName"}
 )
 
@@ -135,6 +149,9 @@ func renderJavaFile(plugin *protogen.Plugin, model JVMFileModel) error {
 		generated.P("import ", importPath, ";")
 	}
 	for _, name := range javaRuntimeTypes {
+		if name == "MediaField" && !jvmModelHasMedia(model) {
+			continue
+		}
 		generated.P("import tech.easyp.mcp.runtime.McpRuntime.", name, ";")
 	}
 	for _, name := range javaRuntimeFunctions {
@@ -144,7 +161,7 @@ func renderJavaFile(plugin *protogen.Plugin, model JVMFileModel) error {
 
 	generated.P("public final class ", className, " {")
 	generated.P("  static {")
-	generated.P("    tech.easyp.mcp.runtime.McpRuntime.checkGencodeVersion(", jvmGencodeVersion, ");")
+	generated.P("    tech.easyp.mcp.runtime.McpRuntime.checkGencodeVersion(", jvmGencodeVersionForModel(model), ");")
 	accessors := make([]string, 0, len(descriptorAccessors))
 	for _, accessor := range descriptorAccessors {
 		accessors = append(accessors, accessor.Expr)
@@ -214,7 +231,11 @@ func renderJavaFile(plugin *protogen.Plugin, model JVMFileModel) error {
 			if metaJSON := toolMetaJSON(method.AppUI); metaJSON != "" {
 				meta = "loadSchema(" + quote(metaJSON) + ")"
 			}
-			if len(method.RequiredScopes) > 0 {
+			if len(method.MediaFields) > 0 {
+				generated.P("            ", meta, ",")
+				generated.P("            ", javaStringListLiteral(method.RequiredScopes), ",")
+				generated.P("            ", javaMediaFieldsLiteral(method.MediaFields), ")")
+			} else if len(method.RequiredScopes) > 0 {
 				generated.P("            ", meta, ",")
 				generated.P("            ", javaStringListLiteral(method.RequiredScopes), ")")
 			} else {
@@ -362,6 +383,9 @@ func renderJavaServerFactory(generated *protogen.GeneratedFile, model JVMFileMod
 	if len(model.Resources) > 0 {
 		components = append(components, fileName+"ResourceHandler resources")
 	}
+	if model.Factory.InstructionsFile != "" {
+		components = append(components, "String instructions")
+	}
 	generated.P()
 	generated.P("  /** Business handlers for every MCP primitive in ", model.ProtoPath, ". */")
 	generated.P("  public record ", fileName, "MCPHandlers(", strings.Join(components, ", "), ") {")
@@ -369,7 +393,15 @@ func renderJavaServerFactory(generated *protogen.GeneratedFile, model JVMFileMod
 	generated.P()
 	generated.P("  /** Configures the server declared by ", model.ProtoPath, " on transportProvider and registers its primitives. */")
 	generated.P("  public static void install", fileName, "MCPServer(McpServerTransportProvider transportProvider, ", fileName, "MCPHandlers handlers) {")
-	generated.P("    registryFor(transportProvider).configureServer(", quote(model.Factory.Name), ", ", quote(model.Factory.Version), ", ", javaBoolLiteral(model.Factory.Apps), ");")
+	if model.Factory.Title != "" || model.Factory.Instructions != "" || model.Factory.InstructionsFile != "" {
+		instructionsExpr := javaNullableString(model.Factory.Instructions)
+		if model.Factory.InstructionsFile != "" {
+			instructionsExpr = "handlers.instructions()"
+		}
+		generated.P("    registryFor(transportProvider).configureServer(", quote(model.Factory.Name), ", ", quote(model.Factory.Version), ", ", javaBoolLiteral(model.Factory.Apps), ", ", javaNullableString(model.Factory.Title), ", ", instructionsExpr, ");")
+	} else {
+		generated.P("    registryFor(transportProvider).configureServer(", quote(model.Factory.Name), ", ", quote(model.Factory.Version), ", ", javaBoolLiteral(model.Factory.Apps), ");")
+	}
 	for _, service := range model.Services {
 		generated.P("    ", service.RegisterName, "(transportProvider, handlers.", jvmLowerCamelIdentifier(service.ProtoName), "(), null);")
 	}
@@ -732,6 +764,32 @@ func javaStringListLiteral(values []string) string {
 		quoted = append(quoted, quote(value))
 	}
 	return "List.of(" + strings.Join(quoted, ", ") + ")"
+}
+
+func jvmModelHasMedia(model JVMFileModel) bool {
+	for _, service := range model.Services {
+		for _, method := range service.Methods {
+			if len(method.MediaFields) > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func javaMediaFieldsLiteral(fields []MediaFieldModel) string {
+	items := make([]string, 0, len(fields))
+	for _, mf := range fields {
+		items = append(items, fmt.Sprintf(
+			"new MediaField(%s, %s, %s, %s, %s)",
+			quote(mf.ProtoName),
+			quote(mf.JSONName),
+			quote(string(mf.Kind)),
+			javaNullableString(mf.MIMEType),
+			javaNullableString(mf.MIMETypeField),
+		))
+	}
+	return "List.of(" + strings.Join(items, ", ") + ")"
 }
 
 func javaImportPackage(importPath string) string {

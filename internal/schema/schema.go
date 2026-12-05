@@ -56,6 +56,10 @@ type FieldMetadata struct {
 
 	// ReadOnly constraints
 	ReadOnly bool
+
+	// Exclude omits this field from the generated message schema (used for
+	// top-level tool response media fields delivered outside JSON).
+	Exclude bool
 }
 
 // OneofMetadata describes human-facing metadata and constraints for a oneof group.
@@ -184,6 +188,10 @@ func (builder *schemaBuilder) generateMessageSchema(message *protogen.Message) (
 		if shouldSkipField(field) {
 			continue
 		}
+		fieldMeta := lookupFieldMetadata(builder.options, field)
+		if fieldMeta.Exclude {
+			continue
+		}
 
 		fieldSchema, err := builder.generateFieldSchema(field)
 		if err != nil {
@@ -191,7 +199,7 @@ func (builder *schemaBuilder) generateMessageSchema(message *protogen.Message) (
 		}
 
 		propertyName := field.Desc.JSONName()
-		required := isRequiredField(field, lookupFieldMetadata(builder.options, field))
+		required := isRequiredField(field, fieldMeta)
 		if !required {
 			fieldSchema = nullableSchema(fieldSchema)
 		}
@@ -245,11 +253,6 @@ func (builder *schemaBuilder) generateFieldSchema(field *protogen.Field) (*jsons
 		fieldSchema.ReadOnly = true
 	}
 
-	// Apply default value if present.
-	if fieldMetadata.HasDefault {
-		fieldSchema.Default = marshalDefault(fieldMetadata.Default)
-	}
-
 	if field.Desc.IsList() {
 		itemExamples := builder.autoSingularExamples(field, make(map[protoreflect.FullName]int))
 		if len(itemExamples) > 0 {
@@ -273,11 +276,19 @@ func (builder *schemaBuilder) generateFieldSchema(field *protogen.Field) (*jsons
 			Examples:    arrayExamples,
 			Items:       fieldSchema,
 		}
+		if fieldMetadata.HasDefault {
+			arraySchema.Default = marshalDefault(fieldMetadata.Default)
+		}
 
 		// Apply array constraints.
 		applyArrayConstraints(arraySchema, fieldMetadata)
 
 		return arraySchema, nil
+	}
+
+	// Apply default value if present.
+	if fieldMetadata.HasDefault {
+		fieldSchema.Default = marshalDefault(fieldMetadata.Default)
 	}
 
 	// TypedExamples take priority over string-based examples from comments.
@@ -308,20 +319,29 @@ func (builder *schemaBuilder) generateMapFieldSchema(field *protogen.Field) (*js
 		return nil, err
 	}
 
-	examples := MaterializeExamples(fieldMetadata.Examples)
+	var examples []any
+	if len(fieldMetadata.TypedExamples) > 0 {
+		examples = fieldMetadata.TypedExamples
+	} else {
+		examples = MaterializeExamples(fieldMetadata.Examples)
+	}
 	if len(examples) == 0 {
 		if autoExample, ok := builder.autoMapExample(field, make(map[protoreflect.FullName]int)); ok {
 			examples = []any{autoExample}
 		}
 	}
 
-	return &jsonschema.Schema{
+	mapSchema := &jsonschema.Schema{
 		Type:                 "object",
 		Description:          fieldMetadata.Description,
 		Examples:             examples,
 		AdditionalProperties: valueSchema,
 		PropertyNames:        keySchema,
-	}, nil
+	}
+	if fieldMetadata.HasDefault {
+		mapSchema.Default = marshalDefault(fieldMetadata.Default)
+	}
+	return mapSchema, nil
 }
 
 func generateMapKeySchema(field *protogen.Field) (*jsonschema.Schema, error) {
@@ -367,6 +387,9 @@ func (builder *schemaBuilder) generateOneofConstraints(message *protogen.Message
 		if !isRealOneofField(field) {
 			continue
 		}
+		if lookupFieldMetadata(builder.options, field).Exclude {
+			continue
+		}
 
 		name := field.Desc.ContainingOneof().Name()
 		if _, exists := grouped[name]; !exists {
@@ -382,22 +405,11 @@ func (builder *schemaBuilder) generateOneofConstraints(message *protogen.Message
 			continue
 		}
 
-		// Look up OneofMetadata using the builder options.
 		var oneofMeta OneofMetadata
-		if oneof := fields[0].Message; oneof != nil { // Wait, how to get parent Oneof from Field?
-			for _, o := range message.Oneofs {
-				if o.Desc.Name() == name {
-					oneofMeta = lookupOneofMetadata(builder.options, o)
-					break
-				}
-			}
-		} else {
-			// Fallback: search in message.Oneofs directly
-			for _, o := range message.Oneofs {
-				if o.Desc.Name() == name {
-					oneofMeta = lookupOneofMetadata(builder.options, o)
-					break
-				}
+		for _, o := range message.Oneofs {
+			if o.Desc.Name() == name {
+				oneofMeta = lookupOneofMetadata(builder.options, o)
+				break
 			}
 		}
 
@@ -695,12 +707,15 @@ func nullableSchema(schema *jsonschema.Schema) *jsonschema.Schema {
 		return clone
 	}
 	if len(clone.Enum) > 0 || clone.Const != nil {
+		defaultValue := clone.Default
+		clone.Default = nil
 		return &jsonschema.Schema{
 			AnyOf: []*jsonschema.Schema{
 				clone,
 				{Type: "null"},
 			},
 			Description: clone.Description,
+			Default:     defaultValue,
 			Examples:    clone.Examples,
 		}
 	}
@@ -723,12 +738,15 @@ func nullableSchema(schema *jsonschema.Schema) *jsonschema.Schema {
 			clone.AnyOf = append(clone.AnyOf, &jsonschema.Schema{Type: "null"})
 		}
 	default:
+		defaultValue := clone.Default
+		clone.Default = nil
 		return &jsonschema.Schema{
 			AnyOf: []*jsonschema.Schema{
 				clone,
 				{Type: "null"},
 			},
 			Description: clone.Description,
+			Default:     defaultValue,
 			Examples:    clone.Examples,
 		}
 	}
@@ -951,6 +969,10 @@ func (builder *schemaBuilder) autoMessageExample(
 		if shouldSkipField(field) {
 			continue
 		}
+		fieldMeta := lookupFieldMetadata(builder.options, field)
+		if fieldMeta.Exclude {
+			continue
+		}
 
 		if isRealOneofField(field) {
 			oneofName := field.Desc.ContainingOneof().Name()
@@ -960,7 +982,7 @@ func (builder *schemaBuilder) autoMessageExample(
 			handledOneofs[oneofName] = struct{}{}
 		}
 
-		if recursive && !isRequiredField(field, lookupFieldMetadata(builder.options, field)) {
+		if recursive && !isRequiredField(field, fieldMeta) {
 			continue
 		}
 
@@ -988,6 +1010,9 @@ func (builder *schemaBuilder) autoFieldExampleValue(
 	}
 
 	metadata := lookupFieldMetadata(builder.options, field)
+	if len(metadata.TypedExamples) > 0 {
+		return metadata.TypedExamples[0], true
+	}
 	if len(metadata.Examples) > 0 {
 		value, ok := parseExampleLiteral(metadata.Examples[0])
 		if ok {

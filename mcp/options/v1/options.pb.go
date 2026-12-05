@@ -40,6 +40,59 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ContentKind selects the MCP media content block emitted for a bytes field.
+type ContentKind int32
+
+const (
+	// Unspecified content kind; rejected when ContentOptions is set.
+	ContentKind_CONTENT_KIND_NONE ContentKind = 0
+	// Emits an MCP ImageContent block with base64-encoded image bytes.
+	ContentKind_CONTENT_KIND_IMAGE ContentKind = 1
+	// Emits an MCP AudioContent block with base64-encoded audio bytes.
+	ContentKind_CONTENT_KIND_AUDIO ContentKind = 2
+)
+
+// Enum value maps for ContentKind.
+var (
+	ContentKind_name = map[int32]string{
+		0: "CONTENT_KIND_NONE",
+		1: "CONTENT_KIND_IMAGE",
+		2: "CONTENT_KIND_AUDIO",
+	}
+	ContentKind_value = map[string]int32{
+		"CONTENT_KIND_NONE":  0,
+		"CONTENT_KIND_IMAGE": 1,
+		"CONTENT_KIND_AUDIO": 2,
+	}
+)
+
+func (x ContentKind) Enum() *ContentKind {
+	p := new(ContentKind)
+	*p = x
+	return p
+}
+
+func (x ContentKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContentKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_mcp_options_v1_options_proto_enumTypes[0].Descriptor()
+}
+
+func (ContentKind) Type() protoreflect.EnumType {
+	return &file_mcp_options_v1_options_proto_enumTypes[0]
+}
+
+func (x ContentKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContentKind.Descriptor instead.
+func (ContentKind) EnumDescriptor() ([]byte, []int) {
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{0}
+}
+
 // TaskSupport enumerates the supported modes for task-augmented tool execution.
 //
 // See: MCP spec 2025-11-25, execution.taskSupport.
@@ -86,11 +139,11 @@ func (x TaskSupport) String() string {
 }
 
 func (TaskSupport) Descriptor() protoreflect.EnumDescriptor {
-	return file_mcp_options_v1_options_proto_enumTypes[0].Descriptor()
+	return file_mcp_options_v1_options_proto_enumTypes[1].Descriptor()
 }
 
 func (TaskSupport) Type() protoreflect.EnumType {
-	return &file_mcp_options_v1_options_proto_enumTypes[0]
+	return &file_mcp_options_v1_options_proto_enumTypes[1]
 }
 
 func (x TaskSupport) Number() protoreflect.EnumNumber {
@@ -99,7 +152,7 @@ func (x TaskSupport) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TaskSupport.Descriptor instead.
 func (TaskSupport) EnumDescriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{0}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{1}
 }
 
 // ResourceAudience identifies the intended consumer of an MCP resource.
@@ -139,11 +192,11 @@ func (x ResourceAudience) String() string {
 }
 
 func (ResourceAudience) Descriptor() protoreflect.EnumDescriptor {
-	return file_mcp_options_v1_options_proto_enumTypes[1].Descriptor()
+	return file_mcp_options_v1_options_proto_enumTypes[2].Descriptor()
 }
 
 func (ResourceAudience) Type() protoreflect.EnumType {
-	return &file_mcp_options_v1_options_proto_enumTypes[1]
+	return &file_mcp_options_v1_options_proto_enumTypes[2]
 }
 
 func (x ResourceAudience) Number() protoreflect.EnumNumber {
@@ -152,7 +205,7 @@ func (x ResourceAudience) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ResourceAudience.Descriptor instead.
 func (ResourceAudience) EnumDescriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{1}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{2}
 }
 
 // ServiceOptions defines MCP metadata attached to a protobuf service via
@@ -616,7 +669,19 @@ type FieldOptions struct {
 	// Example:
 	//
 	//	string id = 1 [(mcp.options.v1.field) = { read_only: true }];
-	ReadOnly      bool `protobuf:"varint,40,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	ReadOnly bool `protobuf:"varint,40,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	// content marks a top-level tool response bytes or repeated bytes field
+	// as MCP media content (ImageContent or AudioContent) instead of a base64
+	// string inside ProtoJSON. Annotated fields are excluded from outputSchema,
+	// structuredContent, and the JSON text content block.
+	//
+	// Example:
+	//
+	//	bytes image = 3 [(mcp.options.v1.field).content = {
+	//	  kind: CONTENT_KIND_IMAGE
+	//	  mime_type_field: "mime_type"
+	//	}];
+	Content       *ContentOptions `protobuf:"bytes,50,opt,name=content,proto3" json:"content,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -763,6 +828,83 @@ func (x *FieldOptions) GetReadOnly() bool {
 	return false
 }
 
+func (x *FieldOptions) GetContent() *ContentOptions {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+// ContentOptions marks a top-level tool response bytes or repeated bytes field
+// to be returned as MCP media content blocks instead of base64 inside ProtoJSON.
+//
+// Exactly one of `mime_type` or `mime_type_field` must be set.
+type ContentOptions struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Media block kind (CONTENT_KIND_IMAGE or CONTENT_KIND_AUDIO).
+	Kind ContentKind `protobuf:"varint,1,opt,name=kind,proto3,enum=mcp.options.v1.ContentKind" json:"kind,omitempty"`
+	// Static MIME type (for example, "image/jpeg" or "audio/wav").
+	// Mutually exclusive with mime_type_field.
+	MimeType string `protobuf:"bytes,2,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	// Protobuf field name (not JSON name) of a singular string field on the same
+	// response message providing the MIME type at runtime.
+	// Mutually exclusive with mime_type.
+	MimeTypeField string `protobuf:"bytes,3,opt,name=mime_type_field,json=mimeTypeField,proto3" json:"mime_type_field,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContentOptions) Reset() {
+	*x = ContentOptions{}
+	mi := &file_mcp_options_v1_options_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContentOptions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContentOptions) ProtoMessage() {}
+
+func (x *ContentOptions) ProtoReflect() protoreflect.Message {
+	mi := &file_mcp_options_v1_options_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContentOptions.ProtoReflect.Descriptor instead.
+func (*ContentOptions) Descriptor() ([]byte, []int) {
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ContentOptions) GetKind() ContentKind {
+	if x != nil {
+		return x.Kind
+	}
+	return ContentKind_CONTENT_KIND_NONE
+}
+
+func (x *ContentOptions) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+func (x *ContentOptions) GetMimeTypeField() string {
+	if x != nil {
+		return x.MimeTypeField
+	}
+	return ""
+}
+
 // ExampleValue represents a typed JSON value for examples and defaults
 // without relying on google.protobuf.Value to keep the closure clean.
 //
@@ -794,7 +936,7 @@ type ExampleValue struct {
 
 func (x *ExampleValue) Reset() {
 	*x = ExampleValue{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[4]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -806,7 +948,7 @@ func (x *ExampleValue) String() string {
 func (*ExampleValue) ProtoMessage() {}
 
 func (x *ExampleValue) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[4]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -819,7 +961,7 @@ func (x *ExampleValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExampleValue.ProtoReflect.Descriptor instead.
 func (*ExampleValue) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{4}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ExampleValue) GetKind() isExampleValue_Kind {
@@ -967,7 +1109,7 @@ type ExampleObject struct {
 
 func (x *ExampleObject) Reset() {
 	*x = ExampleObject{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[5]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -979,7 +1121,7 @@ func (x *ExampleObject) String() string {
 func (*ExampleObject) ProtoMessage() {}
 
 func (x *ExampleObject) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[5]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -992,7 +1134,7 @@ func (x *ExampleObject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExampleObject.ProtoReflect.Descriptor instead.
 func (*ExampleObject) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{5}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ExampleObject) GetProperties() map[string]*ExampleValue {
@@ -1023,7 +1165,7 @@ type ExampleArray struct {
 
 func (x *ExampleArray) Reset() {
 	*x = ExampleArray{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[6]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +1177,7 @@ func (x *ExampleArray) String() string {
 func (*ExampleArray) ProtoMessage() {}
 
 func (x *ExampleArray) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[6]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +1190,7 @@ func (x *ExampleArray) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExampleArray.ProtoReflect.Descriptor instead.
 func (*ExampleArray) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{6}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ExampleArray) GetItems() []*ExampleValue {
@@ -1112,7 +1254,7 @@ type ToolAnnotations struct {
 
 func (x *ToolAnnotations) Reset() {
 	*x = ToolAnnotations{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[7]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1124,7 +1266,7 @@ func (x *ToolAnnotations) String() string {
 func (*ToolAnnotations) ProtoMessage() {}
 
 func (x *ToolAnnotations) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[7]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1137,7 +1279,7 @@ func (x *ToolAnnotations) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolAnnotations.ProtoReflect.Descriptor instead.
 func (*ToolAnnotations) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{7}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ToolAnnotations) GetReadOnlyHint() bool {
@@ -1208,7 +1350,7 @@ type Icon struct {
 
 func (x *Icon) Reset() {
 	*x = Icon{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[8]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1220,7 +1362,7 @@ func (x *Icon) String() string {
 func (*Icon) ProtoMessage() {}
 
 func (x *Icon) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[8]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1233,7 +1375,7 @@ func (x *Icon) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Icon.ProtoReflect.Descriptor instead.
 func (*Icon) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{8}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Icon) GetSrc() string {
@@ -1281,7 +1423,7 @@ type ExecutionOptions struct {
 
 func (x *ExecutionOptions) Reset() {
 	*x = ExecutionOptions{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[9]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1293,7 +1435,7 @@ func (x *ExecutionOptions) String() string {
 func (*ExecutionOptions) ProtoMessage() {}
 
 func (x *ExecutionOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[9]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1306,7 +1448,7 @@ func (x *ExecutionOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionOptions.ProtoReflect.Descriptor instead.
 func (*ExecutionOptions) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{9}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ExecutionOptions) GetTaskSupport() TaskSupport {
@@ -1349,7 +1491,7 @@ type OneofOptions struct {
 
 func (x *OneofOptions) Reset() {
 	*x = OneofOptions{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[10]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1361,7 +1503,7 @@ func (x *OneofOptions) String() string {
 func (*OneofOptions) ProtoMessage() {}
 
 func (x *OneofOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[10]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1374,7 +1516,7 @@ func (x *OneofOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OneofOptions.ProtoReflect.Descriptor instead.
 func (*OneofOptions) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{10}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *OneofOptions) GetDescription() string {
@@ -1436,7 +1578,7 @@ type MessageOptions struct {
 
 func (x *MessageOptions) Reset() {
 	*x = MessageOptions{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[11]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1448,7 +1590,7 @@ func (x *MessageOptions) String() string {
 func (*MessageOptions) ProtoMessage() {}
 
 func (x *MessageOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[11]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1461,7 +1603,7 @@ func (x *MessageOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageOptions.ProtoReflect.Descriptor instead.
 func (*MessageOptions) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{11}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *MessageOptions) GetTitle() string {
@@ -1518,7 +1660,7 @@ type EnumOptions struct {
 
 func (x *EnumOptions) Reset() {
 	*x = EnumOptions{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[12]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1530,7 +1672,7 @@ func (x *EnumOptions) String() string {
 func (*EnumOptions) ProtoMessage() {}
 
 func (x *EnumOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[12]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1543,7 +1685,7 @@ func (x *EnumOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnumOptions.ProtoReflect.Descriptor instead.
 func (*EnumOptions) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{12}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *EnumOptions) GetTitle() string {
@@ -1609,7 +1751,7 @@ type EnumValueOptions struct {
 
 func (x *EnumValueOptions) Reset() {
 	*x = EnumValueOptions{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[13]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1621,7 +1763,7 @@ func (x *EnumValueOptions) String() string {
 func (*EnumValueOptions) ProtoMessage() {}
 
 func (x *EnumValueOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[13]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1634,7 +1776,7 @@ func (x *EnumValueOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnumValueOptions.ProtoReflect.Descriptor instead.
 func (*EnumValueOptions) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{13}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *EnumValueOptions) GetDescription() string {
@@ -1688,7 +1830,7 @@ type PromptOptions struct {
 
 func (x *PromptOptions) Reset() {
 	*x = PromptOptions{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[14]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1700,7 +1842,7 @@ func (x *PromptOptions) String() string {
 func (*PromptOptions) ProtoMessage() {}
 
 func (x *PromptOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[14]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1713,7 +1855,7 @@ func (x *PromptOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromptOptions.ProtoReflect.Descriptor instead.
 func (*PromptOptions) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{14}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PromptOptions) GetName() string {
@@ -1759,7 +1901,7 @@ type ResourceAnnotations struct {
 
 func (x *ResourceAnnotations) Reset() {
 	*x = ResourceAnnotations{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[15]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1771,7 +1913,7 @@ func (x *ResourceAnnotations) String() string {
 func (*ResourceAnnotations) ProtoMessage() {}
 
 func (x *ResourceAnnotations) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[15]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1784,7 +1926,7 @@ func (x *ResourceAnnotations) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceAnnotations.ProtoReflect.Descriptor instead.
 func (*ResourceAnnotations) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{15}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ResourceAnnotations) GetAudience() []ResourceAudience {
@@ -1874,7 +2016,7 @@ type ResourceOptions struct {
 
 func (x *ResourceOptions) Reset() {
 	*x = ResourceOptions{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[16]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1886,7 +2028,7 @@ func (x *ResourceOptions) String() string {
 func (*ResourceOptions) ProtoMessage() {}
 
 func (x *ResourceOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[16]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1899,7 +2041,7 @@ func (x *ResourceOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceOptions.ProtoReflect.Descriptor instead.
 func (*ResourceOptions) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{16}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ResourceOptions) GetUri() string {
@@ -1986,14 +2128,23 @@ type ServerConfig struct {
 	// MCP Apps extension configuration, including an explicit opt-out.
 	Apps *AppsConfig `protobuf:"bytes,3,opt,name=apps,proto3" json:"apps,omitempty"`
 	// OAuth protected-resource and token-verification configuration.
-	Oauth         *OAuthConfig `protobuf:"bytes,4,opt,name=oauth,proto3" json:"oauth,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Oauth *OAuthConfig `protobuf:"bytes,4,opt,name=oauth,proto3" json:"oauth,omitempty"`
+	// Human-readable server title reported in Implementation.title during MCP initialization.
+	Title string `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
+	// Optional server usage instructions returned during MCP initialization.
+	// Mutually exclusive with instructions_file.
+	Instructions string `protobuf:"bytes,6,opt,name=instructions,proto3" json:"instructions,omitempty"`
+	// Relative path to a UTF-8 file embedded as server instructions.
+	// Mutually exclusive with instructions; follows the same path rules as ResourceOptions.source_file.
+	// Go embeds the file with go:embed; other targets receive its contents via <File>MCPHandlers.
+	InstructionsFile string `protobuf:"bytes,7,opt,name=instructions_file,json=instructionsFile,proto3" json:"instructions_file,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ServerConfig) Reset() {
 	*x = ServerConfig{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[17]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2005,7 +2156,7 @@ func (x *ServerConfig) String() string {
 func (*ServerConfig) ProtoMessage() {}
 
 func (x *ServerConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[17]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2018,7 +2169,7 @@ func (x *ServerConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerConfig.ProtoReflect.Descriptor instead.
 func (*ServerConfig) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{17}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ServerConfig) GetName() string {
@@ -2049,6 +2200,27 @@ func (x *ServerConfig) GetOauth() *OAuthConfig {
 	return nil
 }
 
+func (x *ServerConfig) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ServerConfig) GetInstructions() string {
+	if x != nil {
+		return x.Instructions
+	}
+	return ""
+}
+
+func (x *ServerConfig) GetInstructionsFile() string {
+	if x != nil {
+		return x.InstructionsFile
+	}
+	return ""
+}
+
 // AppsConfig configures the standard MCP Apps capability.
 // If omitted, the generator enables Apps when a tool's app_ui or a
 // text/html;profile=mcp-app resource exists in the file.
@@ -2062,7 +2234,7 @@ type AppsConfig struct {
 
 func (x *AppsConfig) Reset() {
 	*x = AppsConfig{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[18]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2074,7 +2246,7 @@ func (x *AppsConfig) String() string {
 func (*AppsConfig) ProtoMessage() {}
 
 func (x *AppsConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[18]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2087,7 +2259,7 @@ func (x *AppsConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppsConfig.ProtoReflect.Descriptor instead.
 func (*AppsConfig) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{18}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AppsConfig) GetEnabled() bool {
@@ -2123,7 +2295,7 @@ type OAuthConfig struct {
 
 func (x *OAuthConfig) Reset() {
 	*x = OAuthConfig{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[19]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2135,7 +2307,7 @@ func (x *OAuthConfig) String() string {
 func (*OAuthConfig) ProtoMessage() {}
 
 func (x *OAuthConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[19]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2148,7 +2320,7 @@ func (x *OAuthConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OAuthConfig.ProtoReflect.Descriptor instead.
 func (*OAuthConfig) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{19}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *OAuthConfig) GetResourceUrl() string {
@@ -2217,7 +2389,7 @@ type AppResourceCSP struct {
 
 func (x *AppResourceCSP) Reset() {
 	*x = AppResourceCSP{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[20]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2229,7 +2401,7 @@ func (x *AppResourceCSP) String() string {
 func (*AppResourceCSP) ProtoMessage() {}
 
 func (x *AppResourceCSP) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[20]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2242,7 +2414,7 @@ func (x *AppResourceCSP) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppResourceCSP.ProtoReflect.Descriptor instead.
 func (*AppResourceCSP) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{20}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AppResourceCSP) GetConnectDomains() []string {
@@ -2290,7 +2462,7 @@ type AppResourcePermissions struct {
 
 func (x *AppResourcePermissions) Reset() {
 	*x = AppResourcePermissions{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[21]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2302,7 +2474,7 @@ func (x *AppResourcePermissions) String() string {
 func (*AppResourcePermissions) ProtoMessage() {}
 
 func (x *AppResourcePermissions) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[21]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2315,7 +2487,7 @@ func (x *AppResourcePermissions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppResourcePermissions.ProtoReflect.Descriptor instead.
 func (*AppResourcePermissions) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{21}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AppResourcePermissions) GetCamera() bool {
@@ -2363,7 +2535,7 @@ type AppResourceOptions struct {
 
 func (x *AppResourceOptions) Reset() {
 	*x = AppResourceOptions{}
-	mi := &file_mcp_options_v1_options_proto_msgTypes[22]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2375,7 +2547,7 @@ func (x *AppResourceOptions) String() string {
 func (*AppResourceOptions) ProtoMessage() {}
 
 func (x *AppResourceOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_mcp_options_v1_options_proto_msgTypes[22]
+	mi := &file_mcp_options_v1_options_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2388,7 +2560,7 @@ func (x *AppResourceOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppResourceOptions.ProtoReflect.Descriptor instead.
 func (*AppResourceOptions) Descriptor() ([]byte, []int) {
-	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{22}
+	return file_mcp_options_v1_options_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AppResourceOptions) GetCsp() *AppResourceCSP {
@@ -2602,7 +2774,7 @@ const file_mcp_options_v1_options_proto_rawDesc = "" +
 	"\fresource_uri\x18\x01 \x01(\tR\vresourceUri\x12\x1e\n" +
 	"\n" +
 	"visibility\x18\x02 \x03(\tR\n" +
-	"visibility\"\x81\x06\n" +
+	"visibility\"\xbb\x06\n" +
 	"\fFieldOptions\x12 \n" +
 	"\vdescription\x18\x01 \x01(\tR\vdescription\x128\n" +
 	"\bexamples\x18\x03 \x03(\v2\x1c.mcp.options.v1.ExampleValueR\bexamples\x12A\n" +
@@ -2623,7 +2795,8 @@ const file_mcp_options_v1_options_proto_rawDesc = "" +
 	"\tmin_items\x18\x1e \x01(\rH\aR\bminItems\x88\x01\x01\x12 \n" +
 	"\tmax_items\x18\x1f \x01(\rH\bR\bmaxItems\x88\x01\x01\x12!\n" +
 	"\funique_items\x18  \x01(\bR\vuniqueItems\x12\x1b\n" +
-	"\tread_only\x18( \x01(\bR\breadOnlyB\r\n" +
+	"\tread_only\x18( \x01(\bR\breadOnly\x128\n" +
+	"\acontent\x182 \x01(\v2\x1e.mcp.options.v1.ContentOptionsR\acontentB\r\n" +
 	"\v_min_lengthB\r\n" +
 	"\v_max_lengthB\n" +
 	"\n" +
@@ -2636,7 +2809,11 @@ const file_mcp_options_v1_options_proto_rawDesc = "" +
 	"\n" +
 	"_min_itemsB\f\n" +
 	"\n" +
-	"_max_items\"\xce\x02\n" +
+	"_max_items\"\x86\x01\n" +
+	"\x0eContentOptions\x12/\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1b.mcp.options.v1.ContentKindR\x04kind\x12\x1b\n" +
+	"\tmime_type\x18\x02 \x01(\tR\bmimeType\x12&\n" +
+	"\x0fmime_type_field\x18\x03 \x01(\tR\rmimeTypeField\"\xce\x02\n" +
 	"\fExampleValue\x12#\n" +
 	"\fstring_value\x18\x01 \x01(\tH\x00R\vstringValue\x12#\n" +
 	"\fnumber_value\x18\x02 \x01(\x01H\x00R\vnumberValue\x12\x1f\n" +
@@ -2707,12 +2884,15 @@ const file_mcp_options_v1_options_proto_rawDesc = "" +
 	"\vsource_file\x18\t \x01(\tR\n" +
 	"sourceFile\x129\n" +
 	"\x06app_ui\x18\n" +
-	" \x01(\v2\".mcp.options.v1.AppResourceOptionsR\x05appUi\"\x9f\x01\n" +
+	" \x01(\v2\".mcp.options.v1.AppResourceOptionsR\x05appUi\"\x86\x02\n" +
 	"\fServerConfig\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12.\n" +
 	"\x04apps\x18\x03 \x01(\v2\x1a.mcp.options.v1.AppsConfigR\x04apps\x121\n" +
-	"\x05oauth\x18\x04 \x01(\v2\x1b.mcp.options.v1.OAuthConfigR\x05oauth\"7\n" +
+	"\x05oauth\x18\x04 \x01(\v2\x1b.mcp.options.v1.OAuthConfigR\x05oauth\x12\x14\n" +
+	"\x05title\x18\x05 \x01(\tR\x05title\x12\"\n" +
+	"\finstructions\x18\x06 \x01(\tR\finstructions\x12+\n" +
+	"\x11instructions_file\x18\a \x01(\tR\x10instructionsFile\"7\n" +
 	"\n" +
 	"AppsConfig\x12\x1d\n" +
 	"\aenabled\x18\x01 \x01(\bH\x00R\aenabled\x88\x01\x01B\n" +
@@ -2743,7 +2923,11 @@ const file_mcp_options_v1_options_proto_rawDesc = "" +
 	"\vpermissions\x18\x02 \x01(\v2&.mcp.options.v1.AppResourcePermissionsR\vpermissions\x12\x16\n" +
 	"\x06domain\x18\x03 \x01(\tR\x06domain\x12*\n" +
 	"\x0eprefers_border\x18\x04 \x01(\bH\x00R\rprefersBorder\x88\x01\x01B\x11\n" +
-	"\x0f_prefers_border*Z\n" +
+	"\x0f_prefers_border*T\n" +
+	"\vContentKind\x12\x15\n" +
+	"\x11CONTENT_KIND_NONE\x10\x00\x12\x16\n" +
+	"\x12CONTENT_KIND_IMAGE\x10\x01\x12\x16\n" +
+	"\x12CONTENT_KIND_AUDIO\x10\x02*Z\n" +
 	"\vTaskSupport\x12\x15\n" +
 	"\x11TASK_SUPPORT_NONE\x10\x00\x12\x19\n" +
 	"\x15TASK_SUPPORT_OPTIONAL\x10\x01\x12\x19\n" +
@@ -2776,93 +2960,97 @@ func file_mcp_options_v1_options_proto_rawDescGZIP() []byte {
 	return file_mcp_options_v1_options_proto_rawDescData
 }
 
-var file_mcp_options_v1_options_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_mcp_options_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_mcp_options_v1_options_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_mcp_options_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_mcp_options_v1_options_proto_goTypes = []any{
-	(TaskSupport)(0),                      // 0: mcp.options.v1.TaskSupport
-	(ResourceAudience)(0),                 // 1: mcp.options.v1.ResourceAudience
-	(*ServiceOptions)(nil),                // 2: mcp.options.v1.ServiceOptions
-	(*MethodOptions)(nil),                 // 3: mcp.options.v1.MethodOptions
-	(*AppUIOptions)(nil),                  // 4: mcp.options.v1.AppUIOptions
-	(*FieldOptions)(nil),                  // 5: mcp.options.v1.FieldOptions
-	(*ExampleValue)(nil),                  // 6: mcp.options.v1.ExampleValue
-	(*ExampleObject)(nil),                 // 7: mcp.options.v1.ExampleObject
-	(*ExampleArray)(nil),                  // 8: mcp.options.v1.ExampleArray
-	(*ToolAnnotations)(nil),               // 9: mcp.options.v1.ToolAnnotations
-	(*Icon)(nil),                          // 10: mcp.options.v1.Icon
-	(*ExecutionOptions)(nil),              // 11: mcp.options.v1.ExecutionOptions
-	(*OneofOptions)(nil),                  // 12: mcp.options.v1.OneofOptions
-	(*MessageOptions)(nil),                // 13: mcp.options.v1.MessageOptions
-	(*EnumOptions)(nil),                   // 14: mcp.options.v1.EnumOptions
-	(*EnumValueOptions)(nil),              // 15: mcp.options.v1.EnumValueOptions
-	(*PromptOptions)(nil),                 // 16: mcp.options.v1.PromptOptions
-	(*ResourceAnnotations)(nil),           // 17: mcp.options.v1.ResourceAnnotations
-	(*ResourceOptions)(nil),               // 18: mcp.options.v1.ResourceOptions
-	(*ServerConfig)(nil),                  // 19: mcp.options.v1.ServerConfig
-	(*AppsConfig)(nil),                    // 20: mcp.options.v1.AppsConfig
-	(*OAuthConfig)(nil),                   // 21: mcp.options.v1.OAuthConfig
-	(*AppResourceCSP)(nil),                // 22: mcp.options.v1.AppResourceCSP
-	(*AppResourcePermissions)(nil),        // 23: mcp.options.v1.AppResourcePermissions
-	(*AppResourceOptions)(nil),            // 24: mcp.options.v1.AppResourceOptions
-	nil,                                   // 25: mcp.options.v1.ExampleObject.PropertiesEntry
-	(*descriptorpb.ServiceOptions)(nil),   // 26: google.protobuf.ServiceOptions
-	(*descriptorpb.MethodOptions)(nil),    // 27: google.protobuf.MethodOptions
-	(*descriptorpb.FieldOptions)(nil),     // 28: google.protobuf.FieldOptions
-	(*descriptorpb.MessageOptions)(nil),   // 29: google.protobuf.MessageOptions
-	(*descriptorpb.EnumOptions)(nil),      // 30: google.protobuf.EnumOptions
-	(*descriptorpb.EnumValueOptions)(nil), // 31: google.protobuf.EnumValueOptions
-	(*descriptorpb.OneofOptions)(nil),     // 32: google.protobuf.OneofOptions
-	(*descriptorpb.FileOptions)(nil),      // 33: google.protobuf.FileOptions
+	(ContentKind)(0),                      // 0: mcp.options.v1.ContentKind
+	(TaskSupport)(0),                      // 1: mcp.options.v1.TaskSupport
+	(ResourceAudience)(0),                 // 2: mcp.options.v1.ResourceAudience
+	(*ServiceOptions)(nil),                // 3: mcp.options.v1.ServiceOptions
+	(*MethodOptions)(nil),                 // 4: mcp.options.v1.MethodOptions
+	(*AppUIOptions)(nil),                  // 5: mcp.options.v1.AppUIOptions
+	(*FieldOptions)(nil),                  // 6: mcp.options.v1.FieldOptions
+	(*ContentOptions)(nil),                // 7: mcp.options.v1.ContentOptions
+	(*ExampleValue)(nil),                  // 8: mcp.options.v1.ExampleValue
+	(*ExampleObject)(nil),                 // 9: mcp.options.v1.ExampleObject
+	(*ExampleArray)(nil),                  // 10: mcp.options.v1.ExampleArray
+	(*ToolAnnotations)(nil),               // 11: mcp.options.v1.ToolAnnotations
+	(*Icon)(nil),                          // 12: mcp.options.v1.Icon
+	(*ExecutionOptions)(nil),              // 13: mcp.options.v1.ExecutionOptions
+	(*OneofOptions)(nil),                  // 14: mcp.options.v1.OneofOptions
+	(*MessageOptions)(nil),                // 15: mcp.options.v1.MessageOptions
+	(*EnumOptions)(nil),                   // 16: mcp.options.v1.EnumOptions
+	(*EnumValueOptions)(nil),              // 17: mcp.options.v1.EnumValueOptions
+	(*PromptOptions)(nil),                 // 18: mcp.options.v1.PromptOptions
+	(*ResourceAnnotations)(nil),           // 19: mcp.options.v1.ResourceAnnotations
+	(*ResourceOptions)(nil),               // 20: mcp.options.v1.ResourceOptions
+	(*ServerConfig)(nil),                  // 21: mcp.options.v1.ServerConfig
+	(*AppsConfig)(nil),                    // 22: mcp.options.v1.AppsConfig
+	(*OAuthConfig)(nil),                   // 23: mcp.options.v1.OAuthConfig
+	(*AppResourceCSP)(nil),                // 24: mcp.options.v1.AppResourceCSP
+	(*AppResourcePermissions)(nil),        // 25: mcp.options.v1.AppResourcePermissions
+	(*AppResourceOptions)(nil),            // 26: mcp.options.v1.AppResourceOptions
+	nil,                                   // 27: mcp.options.v1.ExampleObject.PropertiesEntry
+	(*descriptorpb.ServiceOptions)(nil),   // 28: google.protobuf.ServiceOptions
+	(*descriptorpb.MethodOptions)(nil),    // 29: google.protobuf.MethodOptions
+	(*descriptorpb.FieldOptions)(nil),     // 30: google.protobuf.FieldOptions
+	(*descriptorpb.MessageOptions)(nil),   // 31: google.protobuf.MessageOptions
+	(*descriptorpb.EnumOptions)(nil),      // 32: google.protobuf.EnumOptions
+	(*descriptorpb.EnumValueOptions)(nil), // 33: google.protobuf.EnumValueOptions
+	(*descriptorpb.OneofOptions)(nil),     // 34: google.protobuf.OneofOptions
+	(*descriptorpb.FileOptions)(nil),      // 35: google.protobuf.FileOptions
 }
 var file_mcp_options_v1_options_proto_depIdxs = []int32{
-	10, // 0: mcp.options.v1.ServiceOptions.icons:type_name -> mcp.options.v1.Icon
-	9,  // 1: mcp.options.v1.MethodOptions.annotations:type_name -> mcp.options.v1.ToolAnnotations
-	10, // 2: mcp.options.v1.MethodOptions.icons:type_name -> mcp.options.v1.Icon
-	11, // 3: mcp.options.v1.MethodOptions.execution:type_name -> mcp.options.v1.ExecutionOptions
-	4,  // 4: mcp.options.v1.MethodOptions.app_ui:type_name -> mcp.options.v1.AppUIOptions
-	6,  // 5: mcp.options.v1.FieldOptions.examples:type_name -> mcp.options.v1.ExampleValue
-	6,  // 6: mcp.options.v1.FieldOptions.default_value:type_name -> mcp.options.v1.ExampleValue
-	7,  // 7: mcp.options.v1.ExampleValue.object_value:type_name -> mcp.options.v1.ExampleObject
-	8,  // 8: mcp.options.v1.ExampleValue.array_value:type_name -> mcp.options.v1.ExampleArray
-	25, // 9: mcp.options.v1.ExampleObject.properties:type_name -> mcp.options.v1.ExampleObject.PropertiesEntry
-	6,  // 10: mcp.options.v1.ExampleArray.items:type_name -> mcp.options.v1.ExampleValue
-	0,  // 11: mcp.options.v1.ExecutionOptions.task_support:type_name -> mcp.options.v1.TaskSupport
-	7,  // 12: mcp.options.v1.MessageOptions.examples:type_name -> mcp.options.v1.ExampleObject
-	10, // 13: mcp.options.v1.PromptOptions.icons:type_name -> mcp.options.v1.Icon
-	1,  // 14: mcp.options.v1.ResourceAnnotations.audience:type_name -> mcp.options.v1.ResourceAudience
-	17, // 15: mcp.options.v1.ResourceOptions.annotations:type_name -> mcp.options.v1.ResourceAnnotations
-	10, // 16: mcp.options.v1.ResourceOptions.icons:type_name -> mcp.options.v1.Icon
-	24, // 17: mcp.options.v1.ResourceOptions.app_ui:type_name -> mcp.options.v1.AppResourceOptions
-	20, // 18: mcp.options.v1.ServerConfig.apps:type_name -> mcp.options.v1.AppsConfig
-	21, // 19: mcp.options.v1.ServerConfig.oauth:type_name -> mcp.options.v1.OAuthConfig
-	22, // 20: mcp.options.v1.AppResourceOptions.csp:type_name -> mcp.options.v1.AppResourceCSP
-	23, // 21: mcp.options.v1.AppResourceOptions.permissions:type_name -> mcp.options.v1.AppResourcePermissions
-	6,  // 22: mcp.options.v1.ExampleObject.PropertiesEntry.value:type_name -> mcp.options.v1.ExampleValue
-	26, // 23: mcp.options.v1.service:extendee -> google.protobuf.ServiceOptions
-	27, // 24: mcp.options.v1.method:extendee -> google.protobuf.MethodOptions
-	28, // 25: mcp.options.v1.field:extendee -> google.protobuf.FieldOptions
-	29, // 26: mcp.options.v1.message:extendee -> google.protobuf.MessageOptions
-	30, // 27: mcp.options.v1.enum:extendee -> google.protobuf.EnumOptions
-	31, // 28: mcp.options.v1.enum_value:extendee -> google.protobuf.EnumValueOptions
-	32, // 29: mcp.options.v1.oneof:extendee -> google.protobuf.OneofOptions
-	29, // 30: mcp.options.v1.prompt:extendee -> google.protobuf.MessageOptions
-	29, // 31: mcp.options.v1.resource:extendee -> google.protobuf.MessageOptions
-	33, // 32: mcp.options.v1.server:extendee -> google.protobuf.FileOptions
-	2,  // 33: mcp.options.v1.service:type_name -> mcp.options.v1.ServiceOptions
-	3,  // 34: mcp.options.v1.method:type_name -> mcp.options.v1.MethodOptions
-	5,  // 35: mcp.options.v1.field:type_name -> mcp.options.v1.FieldOptions
-	13, // 36: mcp.options.v1.message:type_name -> mcp.options.v1.MessageOptions
-	14, // 37: mcp.options.v1.enum:type_name -> mcp.options.v1.EnumOptions
-	15, // 38: mcp.options.v1.enum_value:type_name -> mcp.options.v1.EnumValueOptions
-	12, // 39: mcp.options.v1.oneof:type_name -> mcp.options.v1.OneofOptions
-	16, // 40: mcp.options.v1.prompt:type_name -> mcp.options.v1.PromptOptions
-	18, // 41: mcp.options.v1.resource:type_name -> mcp.options.v1.ResourceOptions
-	19, // 42: mcp.options.v1.server:type_name -> mcp.options.v1.ServerConfig
-	43, // [43:43] is the sub-list for method output_type
-	43, // [43:43] is the sub-list for method input_type
-	33, // [33:43] is the sub-list for extension type_name
-	23, // [23:33] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	12, // 0: mcp.options.v1.ServiceOptions.icons:type_name -> mcp.options.v1.Icon
+	11, // 1: mcp.options.v1.MethodOptions.annotations:type_name -> mcp.options.v1.ToolAnnotations
+	12, // 2: mcp.options.v1.MethodOptions.icons:type_name -> mcp.options.v1.Icon
+	13, // 3: mcp.options.v1.MethodOptions.execution:type_name -> mcp.options.v1.ExecutionOptions
+	5,  // 4: mcp.options.v1.MethodOptions.app_ui:type_name -> mcp.options.v1.AppUIOptions
+	8,  // 5: mcp.options.v1.FieldOptions.examples:type_name -> mcp.options.v1.ExampleValue
+	8,  // 6: mcp.options.v1.FieldOptions.default_value:type_name -> mcp.options.v1.ExampleValue
+	7,  // 7: mcp.options.v1.FieldOptions.content:type_name -> mcp.options.v1.ContentOptions
+	0,  // 8: mcp.options.v1.ContentOptions.kind:type_name -> mcp.options.v1.ContentKind
+	9,  // 9: mcp.options.v1.ExampleValue.object_value:type_name -> mcp.options.v1.ExampleObject
+	10, // 10: mcp.options.v1.ExampleValue.array_value:type_name -> mcp.options.v1.ExampleArray
+	27, // 11: mcp.options.v1.ExampleObject.properties:type_name -> mcp.options.v1.ExampleObject.PropertiesEntry
+	8,  // 12: mcp.options.v1.ExampleArray.items:type_name -> mcp.options.v1.ExampleValue
+	1,  // 13: mcp.options.v1.ExecutionOptions.task_support:type_name -> mcp.options.v1.TaskSupport
+	9,  // 14: mcp.options.v1.MessageOptions.examples:type_name -> mcp.options.v1.ExampleObject
+	12, // 15: mcp.options.v1.PromptOptions.icons:type_name -> mcp.options.v1.Icon
+	2,  // 16: mcp.options.v1.ResourceAnnotations.audience:type_name -> mcp.options.v1.ResourceAudience
+	19, // 17: mcp.options.v1.ResourceOptions.annotations:type_name -> mcp.options.v1.ResourceAnnotations
+	12, // 18: mcp.options.v1.ResourceOptions.icons:type_name -> mcp.options.v1.Icon
+	26, // 19: mcp.options.v1.ResourceOptions.app_ui:type_name -> mcp.options.v1.AppResourceOptions
+	22, // 20: mcp.options.v1.ServerConfig.apps:type_name -> mcp.options.v1.AppsConfig
+	23, // 21: mcp.options.v1.ServerConfig.oauth:type_name -> mcp.options.v1.OAuthConfig
+	24, // 22: mcp.options.v1.AppResourceOptions.csp:type_name -> mcp.options.v1.AppResourceCSP
+	25, // 23: mcp.options.v1.AppResourceOptions.permissions:type_name -> mcp.options.v1.AppResourcePermissions
+	8,  // 24: mcp.options.v1.ExampleObject.PropertiesEntry.value:type_name -> mcp.options.v1.ExampleValue
+	28, // 25: mcp.options.v1.service:extendee -> google.protobuf.ServiceOptions
+	29, // 26: mcp.options.v1.method:extendee -> google.protobuf.MethodOptions
+	30, // 27: mcp.options.v1.field:extendee -> google.protobuf.FieldOptions
+	31, // 28: mcp.options.v1.message:extendee -> google.protobuf.MessageOptions
+	32, // 29: mcp.options.v1.enum:extendee -> google.protobuf.EnumOptions
+	33, // 30: mcp.options.v1.enum_value:extendee -> google.protobuf.EnumValueOptions
+	34, // 31: mcp.options.v1.oneof:extendee -> google.protobuf.OneofOptions
+	31, // 32: mcp.options.v1.prompt:extendee -> google.protobuf.MessageOptions
+	31, // 33: mcp.options.v1.resource:extendee -> google.protobuf.MessageOptions
+	35, // 34: mcp.options.v1.server:extendee -> google.protobuf.FileOptions
+	3,  // 35: mcp.options.v1.service:type_name -> mcp.options.v1.ServiceOptions
+	4,  // 36: mcp.options.v1.method:type_name -> mcp.options.v1.MethodOptions
+	6,  // 37: mcp.options.v1.field:type_name -> mcp.options.v1.FieldOptions
+	15, // 38: mcp.options.v1.message:type_name -> mcp.options.v1.MessageOptions
+	16, // 39: mcp.options.v1.enum:type_name -> mcp.options.v1.EnumOptions
+	17, // 40: mcp.options.v1.enum_value:type_name -> mcp.options.v1.EnumValueOptions
+	14, // 41: mcp.options.v1.oneof:type_name -> mcp.options.v1.OneofOptions
+	18, // 42: mcp.options.v1.prompt:type_name -> mcp.options.v1.PromptOptions
+	20, // 43: mcp.options.v1.resource:type_name -> mcp.options.v1.ResourceOptions
+	21, // 44: mcp.options.v1.server:type_name -> mcp.options.v1.ServerConfig
+	45, // [45:45] is the sub-list for method output_type
+	45, // [45:45] is the sub-list for method input_type
+	35, // [35:45] is the sub-list for extension type_name
+	25, // [25:35] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_mcp_options_v1_options_proto_init() }
@@ -2871,7 +3059,7 @@ func file_mcp_options_v1_options_proto_init() {
 		return
 	}
 	file_mcp_options_v1_options_proto_msgTypes[3].OneofWrappers = []any{}
-	file_mcp_options_v1_options_proto_msgTypes[4].OneofWrappers = []any{
+	file_mcp_options_v1_options_proto_msgTypes[5].OneofWrappers = []any{
 		(*ExampleValue_StringValue)(nil),
 		(*ExampleValue_NumberValue)(nil),
 		(*ExampleValue_BoolValue)(nil),
@@ -2880,17 +3068,17 @@ func file_mcp_options_v1_options_proto_init() {
 		(*ExampleValue_NullValue)(nil),
 		(*ExampleValue_IntegerValue)(nil),
 	}
-	file_mcp_options_v1_options_proto_msgTypes[7].OneofWrappers = []any{}
-	file_mcp_options_v1_options_proto_msgTypes[15].OneofWrappers = []any{}
-	file_mcp_options_v1_options_proto_msgTypes[18].OneofWrappers = []any{}
-	file_mcp_options_v1_options_proto_msgTypes[22].OneofWrappers = []any{}
+	file_mcp_options_v1_options_proto_msgTypes[8].OneofWrappers = []any{}
+	file_mcp_options_v1_options_proto_msgTypes[16].OneofWrappers = []any{}
+	file_mcp_options_v1_options_proto_msgTypes[19].OneofWrappers = []any{}
+	file_mcp_options_v1_options_proto_msgTypes[23].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_mcp_options_v1_options_proto_rawDesc), len(file_mcp_options_v1_options_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   24,
+			NumEnums:      3,
+			NumMessages:   25,
 			NumExtensions: 10,
 			NumServices:   0,
 		},

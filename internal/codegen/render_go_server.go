@@ -47,9 +47,30 @@ func renderGoServerFactory(g *protogen.GeneratedFile, info goRenderInfo, model F
 			version = model.ServerConfig.GetVersion()
 		}
 	}
+	serverOptionType := g.QualifiedGoIdent(runtimeImport.Ident("ServerOption"))
 	g.P("// ", newName, " constructs and populates an official MCP SDK server.")
-	g.P("func ", newName, "(ctx ", contextType, ", handlers ", handlersName, ") (*", serverType, ", error) {")
-	g.P("server, err := ", g.QualifiedGoIdent(runtimeImport.Ident("NewConfiguredServer")), "(", quote(name), ",", quote(version), ",", fmt.Sprintf("%t", modelNeedsApps(model)), ")")
+	g.P("func ", newName, "(ctx ", contextType, ", handlers ", handlersName, ", opts ...", serverOptionType, ") (*", serverType, ", error) {")
+	hasFactoryOpts := model.Factory.Title != "" || model.Factory.Instructions != "" || model.Factory.InstructionsFile != ""
+	if !hasFactoryOpts {
+		g.P("server, err := ", g.QualifiedGoIdent(runtimeImport.Ident("NewConfiguredServer")), "(", quote(name), ",", quote(version), ",", fmt.Sprintf("%t", modelNeedsApps(model)), ", opts...)")
+	} else {
+		if model.Factory.InstructionsFile != "" {
+			g.P("instructions, err := ", g.QualifiedGoIdent(runtimeImport.Ident("ReadEmbeddedText")), "(", info.file.GoDescriptorIdent.GoName, "_mcpAssets, ", quote(model.Factory.InstructionsFile), ")")
+			g.P("if err != nil { return nil, err }")
+		}
+		g.P("serverOpts := []", serverOptionType, "{")
+		if model.Factory.Title != "" {
+			g.P(g.QualifiedGoIdent(runtimeImport.Ident("WithTitle")), "(", quote(model.Factory.Title), "),")
+		}
+		if model.Factory.Instructions != "" {
+			g.P(g.QualifiedGoIdent(runtimeImport.Ident("WithInstructions")), "(", quote(model.Factory.Instructions), "),")
+		} else if model.Factory.InstructionsFile != "" {
+			g.P(g.QualifiedGoIdent(runtimeImport.Ident("WithInstructions")), "(instructions),")
+		}
+		g.P("}")
+		g.P("serverOpts = append(serverOpts, opts...)")
+		g.P("server, err := ", g.QualifiedGoIdent(runtimeImport.Ident("NewConfiguredServer")), "(", quote(name), ",", quote(version), ",", fmt.Sprintf("%t", modelNeedsApps(model)), ", serverOpts...)")
+	}
 	g.P("if err != nil { return nil, err }")
 	for _, service := range model.Services {
 		goName, err := info.serviceGoName(service)

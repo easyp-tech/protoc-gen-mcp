@@ -36,8 +36,8 @@ func renderGoLegacyFileAliases(g *protogen.GeneratedFile, info goRenderInfo, mod
 	if model.ServerConfig != nil || modelNeedsApps(model) {
 		alias("MCPHandlers")
 		g.P("// Deprecated: use New", name, "MCPServer.")
-		g.P("func New", legacy, "MCPServer(ctx ", protogen.GoImportPath("context").Ident("Context"), ", handlers ", name, "MCPHandlers) (*", mcpImport.Ident("Server"), ", error) {")
-		g.P("return New", name, "MCPServer(ctx, handlers)")
+		g.P("func New", legacy, "MCPServer(ctx ", protogen.GoImportPath("context").Ident("Context"), ", handlers ", name, "MCPHandlers, opts ...", runtimeImport.Ident("ServerOption"), ") (*", mcpImport.Ident("Server"), ", error) {")
+		g.P("return New", name, "MCPServer(ctx, handlers, opts...)")
 		g.P("}")
 		g.P()
 	}

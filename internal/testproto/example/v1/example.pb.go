@@ -1862,7 +1862,7 @@ const file_internal_testproto_example_v1_example_proto_rawDesc = "" +
 	"\x13HiddenThingResponse\"\r\n" +
 	"\vPingRequest\"8\n" +
 	"\fPingResponse\x12(\n" +
-	"\x03ack\x18\x01 \x01(\v2\x16.google.protobuf.EmptyR\x03ack\"\xf1\x10\n" +
+	"\x03ack\x18\x01 \x01(\v2\x16.google.protobuf.EmptyR\x03ack\"\xce\x11\n" +
 	"\x1dDescribeAdvancedShapesRequest\x12`\n" +
 	"\x06labels\x18\x01 \x03(\v2H.internal.testproto.example.v1.DescribeAdvancedShapesRequest.LabelsEntryR\x06labels\x12l\n" +
 	"\n" +
@@ -1872,10 +1872,16 @@ const file_internal_testproto_example_v1_example_proto_rawDesc = "" +
 	"\x06limits\x18\x0e \x03(\v2H.internal.testproto.example.v1.DescribeAdvancedShapesRequest.LimitsEntryR\x06limits\x12@\n" +
 	"\vobserved_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampH\x01R\n" +
 	"observedAt\x88\x01\x01\x120\n" +
-	"\x03ttl\x18\x05 \x01(\v2\x19.google.protobuf.DurationH\x02R\x03ttl\x88\x01\x01\x126\n" +
-	"\apayload\x18\x06 \x01(\v2\x17.google.protobuf.StructH\x03R\apayload\x88\x01\x01\x125\n" +
-	"\x05items\x18\a \x01(\v2\x1a.google.protobuf.ListValueH\x04R\x05items\x88\x01\x01\x125\n" +
-	"\adynamic\x18\b \x01(\v2\x16.google.protobuf.ValueH\x05R\adynamic\x88\x01\x01\x125\n" +
+	"\x03ttl\x18\x05 \x01(\v2\x19.google.protobuf.DurationH\x02R\x03ttl\x88\x01\x01\x12s\n" +
+	"\apayload\x18\x06 \x01(\v2\x17.google.protobuf.StructB;ڷ,7\x1a\x1c\"\x1a\n" +
+	"\x18\n" +
+	"\x03ids\x12\x11*\x0f\n" +
+	"\x028*\n" +
+	"\t8\x81\x80\x80\x80\x80\x80\x80\x10\"\x17\"\x15\n" +
+	"\x13\n" +
+	"\x06cursor\x12\t8\x81\x80\x80\x80\x80\x80\x80\x10H\x03R\apayload\x88\x01\x01\x125\n" +
+	"\x05items\x18\a \x01(\v2\x1a.google.protobuf.ListValueH\x04R\x05items\x88\x01\x01\x12U\n" +
+	"\adynamic\x18\b \x01(\v2\x16.google.protobuf.ValueB\x1eڷ,\x1a\x1a\x028*\x1a\t8\x81\x80\x80\x80\x80\x80\x80\x10\"\t8\x81\x80\x80\x80\x80\x80\x80\x10H\x05R\adynamic\x88\x01\x01\x125\n" +
 	"\x04note\x18\t \x01(\v2\x1c.google.protobuf.StringValueH\x06R\x04note\x88\x01\x01\x126\n" +
 	"\x05total\x18\n" +
 	" \x01(\v2\x1b.google.protobuf.Int64ValueH\aR\x05total\x88\x01\x01\x129\n" +
@@ -2141,13 +2147,13 @@ const file_internal_testproto_example_v1_example_proto_rawDesc = "" +
 	"\x1eReport completed successfully.\x129\n" +
 	"\x14REPORT_STATUS_FAILED\x10\x02\x1a\x1f\xf2\xb7,\x1b\n" +
 	"\x19Report generation failed.\x1a1\xea\xb7,-\n" +
-	"\rReport Status\x12\x1cCurrent state of the report.2\xa6\a\n" +
+	"\rReport Status\x12\x1cCurrent state of the report.2\xb5\a\n" +
 	"\n" +
 	"ExampleAPI\x12\xcc\x01\n" +
 	"\fCreateReport\x122.internal.testproto.example.v1.CreateReportRequest\x1a3.internal.testproto.example.v1.CreateReportResponse\"Sҷ,O\x12\rCreate report\x1a\x1bCreate a report for a city.j!\n" +
-	"\x13ui://example/report\x12\x05model\x12\x03app\x12\x81\x01\n" +
-	"\x04Ping\x12*.internal.testproto.example.v1.PingRequest\x1a+.internal.testproto.example.v1.PingResponse\" ҷ,\x1c\n" +
-	"\x06Health\x12\fHealth checkR\x04\b\x01\x18\x01\x12\xe3\x01\n" +
+	"\x13ui://example/report\x12\x05model\x12\x03app\x12\x90\x01\n" +
+	"\x04Ping\x12*.internal.testproto.example.v1.PingRequest\x1a+.internal.testproto.example.v1.PingResponse\"/ҷ,+\n" +
+	"\x06Health\x12\fHealth checkR\x13\b\x01\x18\x01*\rHealth status\x12\xe3\x01\n" +
 	"\x16DescribeAdvancedShapes\x12<.internal.testproto.example.v1.DescribeAdvancedShapesRequest\x1a=.internal.testproto.example.v1.DescribeAdvancedShapesResponse\"Lҷ,H\x12\x18Describe advanced shapes\x1a,Exercise maps and well-known protobuf types.\x12\xd4\x01\n" +
 	"\x14DescribeScalarShapes\x12:.internal.testproto.example.v1.DescribeScalarShapesRequest\x1a;.internal.testproto.example.v1.DescribeScalarShapesResponse\"Cҷ,?\x12\x16Describe scalar shapes\x1a%Exercise plain protobuf scalar kinds.\x12y\n" +
 	"\vHiddenThing\x121.internal.testproto.example.v1.HiddenThingRequest\x1a2.internal.testproto.example.v1.HiddenThingResponse\"\x03\x88\x02\x01\x1a\rʷ,\t\n" +

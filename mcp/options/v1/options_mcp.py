@@ -140,6 +140,17 @@ class ExampleValueKindIntegerValueVariant(ExampleValueKindVariant):
 class ExampleValue:
     kind: ExampleValueKindVariant | _UnsetType = UNSET
 
+class ContentKind(enum.IntEnum):
+    CONTENT_KIND_NONE = 0
+    CONTENT_KIND_IMAGE = 1
+    CONTENT_KIND_AUDIO = 2
+
+@dataclass(slots=True)
+class ContentOptions:
+    kind: ContentKind
+    mime_type: str
+    mime_type_field: str
+
 @dataclass(slots=True)
 class FieldOptions:
     description: str
@@ -148,6 +159,7 @@ class FieldOptions:
     format: str
     unique_items: bool
     read_only: bool
+    content: ContentOptions
     examples: list[ExampleValue] = field(default_factory=list)
     min_length: int | _UnsetType = UNSET
     max_length: int | _UnsetType = UNSET
@@ -251,6 +263,9 @@ class ServerConfig:
     version: str
     apps: AppsConfig
     oauth: OAuthConfig
+    title: str
+    instructions: str
+    instructions_file: str
 
 protoc_gen_mcp_runtime.check_gencode_version(1)
 
@@ -525,6 +540,20 @@ def _to_pb_example_value(value: ExampleValue) -> options_pb2.ExampleValue:
 
     return message
 
+def _from_pb_content_options(message: options_pb2.ContentOptions) -> ContentOptions:
+    return ContentOptions(
+        kind=_enum_from_pb(ContentKind, message.kind),
+        mime_type=message.mime_type,
+        mime_type_field=message.mime_type_field,
+    )
+
+def _to_pb_content_options(value: ContentOptions) -> options_pb2.ContentOptions:
+    message = options_pb2.ContentOptions()
+    message.kind = int(value.kind)
+    message.mime_type = value.mime_type
+    message.mime_type_field = value.mime_type_field
+    return message
+
 def _from_pb_field_options(message: options_pb2.FieldOptions) -> FieldOptions:
     return FieldOptions(
         description=message.description,
@@ -543,6 +572,7 @@ def _from_pb_field_options(message: options_pb2.FieldOptions) -> FieldOptions:
         max_items=message.max_items if message.HasField("max_items") else UNSET,
         unique_items=message.unique_items,
         read_only=message.read_only,
+        content=_from_pb_content_options(message.content),
     )
 
 def _to_pb_field_options(value: FieldOptions) -> options_pb2.FieldOptions:
@@ -572,6 +602,7 @@ def _to_pb_field_options(value: FieldOptions) -> options_pb2.FieldOptions:
         message.max_items = value.max_items
     message.unique_items = value.unique_items
     message.read_only = value.read_only
+    message.content.CopyFrom(_to_pb_content_options(value.content))
     return message
 
 def _from_pb_oneof_options(message: options_pb2.OneofOptions) -> OneofOptions:
@@ -769,6 +800,9 @@ def _from_pb_server_config(message: options_pb2.ServerConfig) -> ServerConfig:
         version=message.version,
         apps=_from_pb_apps_config(message.apps),
         oauth=_from_pb_o_auth_config(message.oauth),
+        title=message.title,
+        instructions=message.instructions,
+        instructions_file=message.instructions_file,
     )
 
 def _to_pb_server_config(value: ServerConfig) -> options_pb2.ServerConfig:
@@ -777,5 +811,8 @@ def _to_pb_server_config(value: ServerConfig) -> options_pb2.ServerConfig:
     message.version = value.version
     message.apps.CopyFrom(_to_pb_apps_config(value.apps))
     message.oauth.CopyFrom(_to_pb_o_auth_config(value.oauth))
+    message.title = value.title
+    message.instructions = value.instructions
+    message.instructions_file = value.instructions_file
     return message
 

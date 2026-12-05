@@ -502,8 +502,8 @@ const file_internal_testproto_resources_v1_resources_proto_rawDesc = "" +
 	"\x17https://api.example.com\x12\x17https://cdn.example.com\x12\x02 \x01 \x01\"3\n" +
 	"\tPlainData\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05valueB{\x92\xb8,%\n" +
-	"\x17resource-fixture-server\x12\x06v1.0.0\x1a\x02\b\x01ZPgithub.com/easyp-tech/protoc-gen-mcp/internal/testproto/resources/v1;resourcesv1b\x06proto3"
+	"\x05value\x18\x02 \x01(\tR\x05valueB\xc9\x01\x92\xb8,s\n" +
+	"\x17resource-fixture-server\x12\x06v1.0.0\x1a\x02\b\x01*\x17Resource Fixture Server23Inspect server status, documents, and UI resources.ZPgithub.com/easyp-tech/protoc-gen-mcp/internal/testproto/resources/v1;resourcesv1b\x06proto3"
 
 var (
 	file_internal_testproto_resources_v1_resources_proto_rawDescOnce sync.Once

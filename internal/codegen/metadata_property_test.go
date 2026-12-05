@@ -22,9 +22,9 @@ import (
 func genExampleValue(depth int) *rapid.Generator[*mcpoptionsv1.ExampleValue] {
 	return rapid.Custom[*mcpoptionsv1.ExampleValue](func(t *rapid.T) *mcpoptionsv1.ExampleValue {
 		// At max depth, only generate leaf values (no object/array recursion).
-		maxKind := 6
+		maxKind := 7
 		if depth <= 0 {
-			maxKind = 4 // string, number, bool, null only
+			maxKind = 5 // string, number, integer, bool, null only
 		}
 
 		kind := rapid.IntRange(1, maxKind).Draw(t, "kind")
@@ -48,18 +48,24 @@ func genExampleValue(depth int) *rapid.Generator[*mcpoptionsv1.ExampleValue] {
 			}
 		case 3:
 			return &mcpoptionsv1.ExampleValue{
+				Kind: &mcpoptionsv1.ExampleValue_IntegerValue{
+					IntegerValue: rapid.Int64().Draw(t, "integer"),
+				},
+			}
+		case 4:
+			return &mcpoptionsv1.ExampleValue{
 				Kind: &mcpoptionsv1.ExampleValue_BoolValue{
 					BoolValue: rapid.Bool().Draw(t, "bool"),
 				},
 			}
-		case 4:
+		case 5:
 			// null_value: true emits JSON null; null_value: false returns ok=false.
 			return &mcpoptionsv1.ExampleValue{
 				Kind: &mcpoptionsv1.ExampleValue_NullValue{
 					NullValue: true,
 				},
 			}
-		case 5:
+		case 6:
 			// Object with recursive children.
 			n := rapid.IntRange(0, 4).Draw(t, "objSize")
 			props := make(map[string]*mcpoptionsv1.ExampleValue, n)
@@ -92,6 +98,60 @@ func genExampleValue(depth int) *rapid.Generator[*mcpoptionsv1.ExampleValue] {
 	})
 }
 
+func decodeJSONWithNumbers(raw []byte) (any, error) {
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.UseNumber()
+	var value any
+	if err := dec.Decode(&value); err != nil {
+		return nil, err
+	}
+	return value, nil
+}
+
+func jsonValuesEqual(original, roundTripped any) bool {
+	switch orig := original.(type) {
+	case int64:
+		num, ok := roundTripped.(json.Number)
+		if !ok {
+			return false
+		}
+		parsed, err := num.Int64()
+		return err == nil && parsed == orig
+	case float64:
+		num, ok := roundTripped.(json.Number)
+		if !ok {
+			return false
+		}
+		parsed, err := num.Float64()
+		return err == nil && parsed == orig
+	case map[string]any:
+		rt, ok := roundTripped.(map[string]any)
+		if !ok || len(orig) != len(rt) {
+			return false
+		}
+		for k, v := range orig {
+			rv, exists := rt[k]
+			if !exists || !jsonValuesEqual(v, rv) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		rt, ok := roundTripped.([]any)
+		if !ok || len(orig) != len(rt) {
+			return false
+		}
+		for i := range orig {
+			if !jsonValuesEqual(orig[i], rt[i]) {
+				return false
+			}
+		}
+		return true
+	default:
+		return reflect.DeepEqual(original, roundTripped)
+	}
+}
+
 func TestProperty3_RoundTripMaterializeExampleValue(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		v := genExampleValue(3).Draw(t, "exampleValue")
@@ -106,12 +166,12 @@ func TestProperty3_RoundTripMaterializeExampleValue(t *testing.T) {
 			t.Fatalf("json.Marshal failed: %v", err)
 		}
 
-		var roundTripped any
-		if err := json.Unmarshal(jsonBytes, &roundTripped); err != nil {
-			t.Fatalf("json.Unmarshal failed: %v", err)
+		roundTripped, err := decodeJSONWithNumbers(jsonBytes)
+		if err != nil {
+			t.Fatalf("decodeJSONWithNumbers failed: %v", err)
 		}
 
-		if !reflect.DeepEqual(result, roundTripped) {
+		if !jsonValuesEqual(result, roundTripped) {
 			t.Fatalf("round-trip mismatch:\n  original:     %#v\n  roundTripped: %#v\n  json: %s", result, roundTripped, jsonBytes)
 		}
 	})
@@ -158,11 +218,11 @@ func TestProperty4_DefaultValueMaterialization(t *testing.T) {
 
 		// 4. Verify round-trip: the JSON representation deserializes back to the
 		//    same value, confirming it is a valid JSON Schema "default".
-		var roundTripped any
-		if err := json.Unmarshal(jsonBytes, &roundTripped); err != nil {
-			t.Fatalf("json.Unmarshal of Default JSON failed: %v", err)
+		roundTripped, err := decodeJSONWithNumbers(jsonBytes)
+		if err != nil {
+			t.Fatalf("decodeJSONWithNumbers of Default JSON failed: %v", err)
 		}
-		if !reflect.DeepEqual(materialized, roundTripped) {
+		if !jsonValuesEqual(materialized, roundTripped) {
 			t.Fatalf("default value round-trip mismatch:\n  original:     %#v\n  roundTripped: %#v\n  json: %s", materialized, roundTripped, jsonBytes)
 		}
 

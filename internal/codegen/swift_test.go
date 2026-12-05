@@ -26,6 +26,12 @@ func TestGenerateSwiftGoldens(t *testing.T) {
 		t.Fatalf("Generate resources: %v", err)
 	}
 	assertSwiftGolden(t, generatedFileContent(t, resources, "internal/testproto/resources/v1/resources.mcp.swift"), "resources.mcp.swift.golden")
+
+	media := newMediaProtogenPlugin(t)
+	if err := Generate(media, Options{Language: LanguageSwift}); err != nil {
+		t.Fatalf("Generate media: %v", err)
+	}
+	assertSwiftGolden(t, generatedFileContent(t, media, "internal/testproto/media/v1/media.mcp.swift"), "media.mcp.swift.golden")
 }
 
 func assertSwiftGolden(t *testing.T, got []byte, golden string) {
@@ -117,7 +123,7 @@ func TestGenerate_SwiftServerOptionEmitsHTTPHandler(t *testing.T) {
 	for _, want := range []string{
 		"import ProtocGenMCPHTTP",
 		`requiredScopes: ["reports:write"],`,
-		"func newServerConfigMCPServer(_ handlers: ServerConfigMCPHandlers) async throws -> Server {",
+		"func newServerConfigMCPServer(_ handlers: ServerConfigMCPHandlers, configuration: Server.Configuration = .default) async throws -> Server {",
 		"func newServerConfigMCPHTTPHandler(_ handlers: ServerConfigMCPHandlers, verifier: (any TokenVerifier)? = nil) throws -> MCPHTTPHandler {",
 		`resourceURL: "https://mcp.example.com/mcp",`,
 		`jwksURL: "https://auth.example.com/keys.json",`,

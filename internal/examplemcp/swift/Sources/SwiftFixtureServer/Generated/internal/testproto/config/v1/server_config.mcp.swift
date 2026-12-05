@@ -14,7 +14,7 @@ protocol SecureAPIToolHandler: Sendable {
 
 /// Registers the SecureAPI tools on server. namespace replaces the proto-declared one.
 func registerSecureAPITools(_ server: Server, _ impl: some SecureAPIToolHandler, namespace: String? = nil) async throws {
-    try checkGencodeVersion(1)
+    try checkGencodeVersion(2)
     _ = serverConfigAnyTypes
     try await addTools(server, [
         try RegisteredTool(
@@ -42,8 +42,8 @@ struct ServerConfigMCPHandlers: Sendable {
 
 /// Builds the server declared by internal/testproto/config/v1/server_config.proto and registers its primitives.
 /// Start it with serve(_:transport:) so MCP Apps is advertised when enabled.
-func newServerConfigMCPServer(_ handlers: ServerConfigMCPHandlers) async throws -> Server {
-    let server = try newConfiguredServer(name: "secure-example", version: "v2.0.0", apps: false)
+func newServerConfigMCPServer(_ handlers: ServerConfigMCPHandlers, configuration: Server.Configuration = .default) async throws -> Server {
+    let server = try newConfiguredServer(name: "secure-example", version: "v2.0.0", apps: false, configuration: configuration)
     try await registerSecureAPITools(server, handlers.secureAPI)
     return server
 }

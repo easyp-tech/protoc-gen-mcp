@@ -10,11 +10,12 @@ merged into these ones.
 | [1_helloworld](./1_helloworld) | Go | Minimal quickstart: one RPC, generated bindings, `mcp.Server` wiring. |
 | [11_protobuf_first_mcp](./11_protobuf_first_mcp/README.md) | Go | Full showcase: generated server factory, prompts, raw/UI resources, OAuth and scoped tools. |
 | [12_cloud_ops_mcp](./12_cloud_ops_mcp/README.md) | Go | Large multi-file, multi-service control plane: 9 `.proto` files, 6 services, 44 tools, 9 resources, 6 prompts, graduated OAuth scopes, MCP Apps UI, and live in-memory remediation state. |
+| [13_media_mcp](./13_media_mcp/README.md) | Go | Multimodal tool responses (`FieldOptions.content` emitting `ImageContent` with dynamic `mime_type_field`), server `title` + `instructions`, `annotations.title`, `integer_value`, and `mcpruntime.WithLogger`. |
 | [5_python_standalone](./5_python_standalone) | Python | Python-only project with `pyproject.toml`, generated dataclass handlers, stdio and an OAuth-protected HTTP mode. |
 | [6_java_standalone](./6_java_standalone) | Java | Gradle project with a generated `lang=java` sidecar, stdio and an OAuth-protected Jetty servlet. |
 | [7_kotlin_standalone](./7_kotlin_standalone) | Kotlin | Gradle project with Java + Kotlin protobuf output and a `lang=kotlin` sidecar, stdio and an OAuth-protected Ktor route. |
 | [8_typescript_standalone](./8_typescript_standalone) | TypeScript | npm project with Protobuf-ES output, a `lang=typescript` sidecar, stdio and an OAuth-protected HTTP mode. JavaScript projects consume its compiled `.js` and `.d.ts` output. |
-| [9_swift_standalone](./9_swift_standalone) | Swift (`master`, ships in v1.1.0) | SwiftPM project with swift-protobuf output, a `lang=swift` sidecar, stdio and an OAuth-protected HTTP mode on Hummingbird. |
+| [9_swift_standalone](./9_swift_standalone) | Swift | SwiftPM project with swift-protobuf output, a `lang=swift` sidecar, stdio and an OAuth-protected HTTP mode on Hummingbird. |
 
 ## Prerequisites
 
@@ -48,6 +49,7 @@ yet; build the TypeScript runtime once before example 8.
 (cd examples/1_helloworld && go run main.go)
 go run ./examples/11_protobuf_first_mcp -transport=http -demo-auth
 go run ./examples/12_cloud_ops_mcp -transport=http -demo-auth
+go run ./examples/13_media_mcp
 (cd examples/5_python_standalone && make setup && make run)
 (cd examples/6_java_standalone && gradle --no-daemon installDist && build/install/todo-java-standalone/bin/todo-java-standalone)
 (cd examples/7_kotlin_standalone && gradle --no-daemon installDist && build/install/todo-kotlin-standalone/bin/todo-kotlin-standalone)

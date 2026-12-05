@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package internal.testproto.media.v1;
+
+option go_package = "github.com/easyp-tech/protoc-gen-mcp/internal/testproto/media/v1;mediav1";
+
+import "mcp/options/v1/options.proto";
+
+// File-scoped server metadata with title and embedded instructions file.
+option (mcp.options.v1.server) = {
+  name: "media-fixture-server"
+  title: "Media Fixture Server"
+  version: "v1.2.0"
+  instructions_file: "testdata/instructions.md"
+};
+
+// MediaAPI exposes tools returning MCP ImageContent and AudioContent blocks.
+service MediaAPI {
+  option (mcp.options.v1.service) = {
+    namespace: "media"
+    description: "Retrieve digitized page scans and audio clips."
+  };
+
+  // GetPageImage fetches one digitized page scan with dynamic MIME type.
+  rpc GetPageImage(GetPageImageRequest) returns (GetPageImageResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get page image"
+      description: "Fetch a digitized page image along with its dimensions."
+      annotations: {
+        title: "Fetch page scan"
+        read_only_hint: true
+        idempotent_hint: true
+      }
+    };
+  }
+
+  // GetAudioClip fetches an audio recording and waveform thumbnails with static MIME types.
+  rpc GetAudioClip(GetAudioClipRequest) returns (GetAudioClipResponse) {
+    option (mcp.options.v1.method) = {
+      title: "Get audio clip"
+      description: "Fetch an archival audio clip and optional waveform thumbnails."
+      annotations: {
+        title: "Fetch audio clip"
+        read_only_hint: true
+        idempotent_hint: true
+      }
+    };
+  }
+}
+
+// GetPageImageRequest identifies the archival record and page number to fetch.
+message GetPageImageRequest {
+  // record_id identifies the archival item.
+  string record_id = 1;
+
+  // page is the 1-based page number.
+  int32 page = 2 [(mcp.options.v1.field) = {
+    default_value: { integer_value: 1 }
+    examples: [{ integer_value: 42 }]
+    minimum: 1
+  }];
+}
+
+// GetPageImageResponse returns page metadata plus a media-projected image payload.
+message GetPageImageResponse {
+  // record_id echoes the requested archival item identifier.
+  string record_id = 1;
+
+  // page echoes the requested 1-based page number.
+  int32 page = 2;
+
+  // image contains the raw encoded scan bytes projected as MCP ImageContent.
+  bytes image = 3 [(mcp.options.v1.field).content = {
+    kind: CONTENT_KIND_IMAGE
+    mime_type_field: "mime_type"
+  }];
+
+  // mime_type carries the dynamic MIME type for the image field.
+  string mime_type = 4;
+
+  // width is the scan width in pixels.
+  int32 width = 5;
+
+  // height is the scan height in pixels.
+  int32 height = 6;
+
+  // url is an optional canonical link to the digitized page.
+  optional string url = 7;
+}
+
+// GetAudioClipRequest identifies the archival audio clip to fetch.
+message GetAudioClipRequest {
+  // clip_id identifies the recording.
+  string clip_id = 1;
+}
+
+// GetAudioClipResponse returns clip metadata plus audio and thumbnail media blocks.
+message GetAudioClipResponse {
+  // clip_id echoes the requested clip identifier.
+  string clip_id = 1;
+
+  // audio contains raw WAV bytes projected as MCP AudioContent.
+  bytes audio = 2 [(mcp.options.v1.field).content = {
+    kind: CONTENT_KIND_AUDIO
+    mime_type: "audio/wav"
+  }];
+
+  // waveform_thumbnails contains optional PNG thumbnails projected as MCP ImageContent.
+  repeated bytes waveform_thumbnails = 3 [(mcp.options.v1.field).content = {
+    kind: CONTENT_KIND_IMAGE
+    mime_type: "image/png"
+  }];
+
+  // duration_seconds is the clip length in seconds.
+  int32 duration_seconds = 4;
+}

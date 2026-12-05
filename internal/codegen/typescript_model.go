@@ -49,6 +49,7 @@ type TypeScriptMethodModel struct {
 	RequiredScopes   []string
 	// TaskSupport mcpoptionsv1.TaskSupport mirrors the shared method contract.
 	TaskSupport mcpoptionsv1.TaskSupport
+	MediaFields []MediaFieldModel
 }
 
 type TypeScriptTypeRef struct {

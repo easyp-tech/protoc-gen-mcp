@@ -44,6 +44,29 @@ type MethodModel struct {
 	// TaskSupport mcpoptionsv1.TaskSupport preserves execution.task_support.
 	TaskSupport mcpoptionsv1.TaskSupport
 	AppUI       *mcpoptionsv1.AppUIOptions
+	MediaFields []MediaFieldModel
+}
+
+// MediaKind identifies the MCP media content block kind emitted for a bytes field.
+type MediaKind string
+
+const (
+	// MediaKindImage represents MCP ImageContent.
+	MediaKindImage MediaKind = "image"
+	// MediaKindAudio represents MCP AudioContent.
+	MediaKindAudio MediaKind = "audio"
+)
+
+// MediaFieldModel describes a top-level tool response bytes or repeated bytes
+// field annotated with (mcp.options.v1.field).content.
+type MediaFieldModel struct {
+	ProtoName     string
+	JSONName      string
+	Kind          MediaKind
+	MIMEType      string
+	MIMETypeField string
+	MIMETypeJSON  string
+	Repeated      bool
 }
 
 type TypeRef struct {

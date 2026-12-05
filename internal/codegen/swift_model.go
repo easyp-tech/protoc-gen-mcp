@@ -107,7 +107,15 @@ func CollectSwiftFileModel(file *protogen.File, model FileModel) (SwiftFileModel
 			if err != nil {
 				return SwiftFileModel{}, err
 			}
-			shapes.add(descriptor.Output.Desc)
+			if len(method.MediaFields) > 0 {
+				excluded := make(map[string]bool, len(method.MediaFields))
+				for _, mf := range method.MediaFields {
+					excluded[mf.JSONName] = true
+				}
+				shapes.addWithExcluded(descriptor.Output.Desc, excluded)
+			} else {
+				shapes.add(descriptor.Output.Desc)
+			}
 			serviceModel.Methods = append(serviceModel.Methods, SwiftMethodModel{
 				Method:         method,
 				FuncName:       swiftMethodName(method.ProtoName),
@@ -263,6 +271,10 @@ func newSwiftShapeCollector() *swiftShapeCollector {
 }
 
 func (c *swiftShapeCollector) add(message protoreflect.MessageDescriptor) {
+	c.addWithExcluded(message, nil)
+}
+
+func (c *swiftShapeCollector) addWithExcluded(message protoreflect.MessageDescriptor, excludedJSON map[string]bool) {
 	if message == nil || isSwiftProtobufWellKnownFile(message.ParentFile()) || message.IsMapEntry() {
 		return
 	}
@@ -275,6 +287,9 @@ func (c *swiftShapeCollector) add(message protoreflect.MessageDescriptor) {
 	fields := message.Fields()
 	for i := 0; i < fields.Len(); i++ {
 		field := fields.Get(i)
+		if excludedJSON[field.JSONName()] {
+			continue
+		}
 		shapeField := SwiftShapeField{JSONName: field.JSONName(), Cardinality: "single"}
 		var nested protoreflect.MessageDescriptor
 		switch {

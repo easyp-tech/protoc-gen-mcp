@@ -1702,6 +1702,10 @@ func writeJavaSDKStubs(t *testing.T, root string) {
 			"        return this;",
 			"      }",
 			"",
+			"      public Builder content(java.util.List<Object> content) {",
+			"        return this;",
+			"      }",
+			"",
 			"      public Builder structuredContent(Object structuredContent) {",
 			"        return this;",
 			"      }",
@@ -1752,8 +1756,12 @@ func writeJavaSDKStubs(t *testing.T, root string) {
 			"  public interface ResourceReader { Map<String, Object> read(String uri, Map<String, String> params) throws Exception; }",
 			"  public interface ResourceLister { List<Map<String, Object>> list() throws Exception; }",
 			"",
+			"  public record MediaField(String protoName, String jsonName, String kind, String mimeType, String mimeTypeField) {}",
+			"",
 			"  public static final class RegisteredTool {",
 			"    public RegisteredTool(String name, String title, String description, String inputSchemaJson, String outputSchemaJson, Supplier<Message.Builder> requestBuilder, Supplier<Message.Builder> responseBuilder, ToolInvoker handler, Map<String, Object> annotations, List<Map<String, Object>> icons, Map<String, Object> execution, Map<String, Object> meta) {}",
+			"    public RegisteredTool(String name, String title, String description, String inputSchemaJson, String outputSchemaJson, Supplier<Message.Builder> requestBuilder, Supplier<Message.Builder> responseBuilder, ToolInvoker handler, Map<String, Object> annotations, List<Map<String, Object>> icons, Map<String, Object> execution, Map<String, Object> meta, List<String> requiredScopes) {}",
+			"    public RegisteredTool(String name, String title, String description, String inputSchemaJson, String outputSchemaJson, Supplier<Message.Builder> requestBuilder, Supplier<Message.Builder> responseBuilder, ToolInvoker handler, Map<String, Object> annotations, List<Map<String, Object>> icons, Map<String, Object> execution, Map<String, Object> meta, List<String> requiredScopes, List<MediaField> mediaFields) {}",
 			"  }",
 			"  public static final class RegisteredPrompt {",
 			"    public RegisteredPrompt(String name, Map<String, Object> metadata, List<String> requiredArgs, PromptInvoker handler) {}",
@@ -1766,6 +1774,7 @@ func writeJavaSDKStubs(t *testing.T, root string) {
 			"  }",
 			"  public static final class ServerToolRegistry {",
 			"    public void configureServer(String name, String version, boolean apps) {}",
+			"    public void configureServer(String name, String version, boolean apps, String title, String instructions) {}",
 			"    public void registerTool(RegisteredTool tool) {}",
 			"    public void registerPrompt(RegisteredPrompt prompt) {}",
 			"    public void registerResource(RegisteredResource resource) {}",
@@ -2078,6 +2087,107 @@ func TestWriteExampleGoldenFiles(t *testing.T) {
 
 	for _, tc := range cases {
 		plugin := newExampleProtogenPlugin(t)
+		if err := Generate(plugin, tc.opts); err != nil {
+			t.Fatalf("Generate(%v): %v", tc.opts.Language, err)
+		}
+		got := generatedFileContent(t, plugin, tc.outPath)
+		target := filepath.Join(goldenDir, tc.filename)
+		if err := os.WriteFile(target, got, 0o644); err != nil {
+			t.Fatalf("write golden %q: %v", target, err)
+		}
+		t.Logf("wrote %s (%d bytes)", target, len(got))
+	}
+}
+
+func mediaJavaOutputPath() string {
+	return javaSidecarOutputPath(jvmGeneratedFilenamePrefixForProtoPath("internal/testproto/media/v1/media.proto"))
+}
+
+func TestGenerateMediaGoGolden(t *testing.T) {
+	plugin := newMediaProtogenPlugin(t)
+	if err := Generate(plugin, Options{Language: LanguageGo}); err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	got := generatedFileContent(t, plugin, "internal/testproto/media/v1/media.mcp.go")
+	want := readGoldenFile(t, repoRoot(t), "testdata/golden/media.mcp.go.golden")
+	if !bytes.Equal(got, want) {
+		t.Fatalf("fresh Go Media renderer output differs from golden:\n%s", diffBytes(want, got))
+	}
+}
+
+func TestGenerateMediaPythonGolden(t *testing.T) {
+	plugin := newMediaProtogenPlugin(t)
+	if err := Generate(plugin, Options{Language: LanguagePython, PythonRuntime: PythonRuntimeGoogleProtobuf}); err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	got := generatedFileContent(t, plugin, "internal/testproto/media/v1/media_mcp.py")
+	want := readGoldenFile(t, repoRoot(t), "testdata/golden/media_mcp.py.golden")
+	if !bytes.Equal(got, want) {
+		t.Fatalf("fresh Python Media renderer output differs from golden:\n%s", diffBytes(want, got))
+	}
+}
+
+func TestGenerateMediaKotlinGolden(t *testing.T) {
+	plugin := newMediaProtogenPlugin(t)
+	if err := Generate(plugin, Options{Language: LanguageKotlin}); err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	got := generatedFileContent(t, plugin, "internal/testproto/media/v1/media_mcp.kt")
+	want := readGoldenFile(t, repoRoot(t), "testdata/golden/media_mcp.kt.golden")
+	if !bytes.Equal(got, want) {
+		t.Fatalf("fresh Kotlin Media renderer output differs from golden:\n%s", diffBytes(want, got))
+	}
+}
+
+func TestGenerateMediaJavaGolden(t *testing.T) {
+	plugin := newMediaProtogenPlugin(t)
+	if err := Generate(plugin, Options{Language: LanguageJava}); err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	got := generatedFileContent(t, plugin, mediaJavaOutputPath())
+	want := readGoldenFile(t, repoRoot(t), "testdata/golden/media_mcp.java.golden")
+	if !bytes.Equal(got, want) {
+		t.Fatalf("fresh Java Media renderer output differs from golden:\n%s", diffBytes(want, got))
+	}
+}
+
+func TestGenerateMediaTypeScriptGolden(t *testing.T) {
+	plugin := newMediaProtogenPlugin(t)
+	if err := Generate(plugin, Options{Language: LanguageTypeScript}); err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	got := generatedFileContent(t, plugin, "internal/testproto/media/v1/media_mcp.ts")
+	want := readGoldenFile(t, repoRoot(t), "testdata/golden/media_mcp.ts.golden")
+	if !bytes.Equal(got, want) {
+		t.Fatalf("fresh TypeScript Media renderer output differs from golden:\n%s", diffBytes(want, got))
+	}
+}
+
+// TestWriteMediaGoldenFiles regenerates golden files for the media fixture.
+// Run with: WRITE_GOLDEN=1 go test -run TestWriteMediaGoldenFiles -v
+func TestWriteMediaGoldenFiles(t *testing.T) {
+	if os.Getenv("WRITE_GOLDEN") != "1" {
+		t.Skip("set WRITE_GOLDEN=1 to regenerate media golden files")
+	}
+
+	root := repoRoot(t)
+	goldenDir := filepath.Join(root, "testdata/golden")
+
+	cases := []struct {
+		opts     Options
+		outPath  string
+		filename string
+	}{
+		{Options{Language: LanguageGo}, "internal/testproto/media/v1/media.mcp.go", "media.mcp.go.golden"},
+		{Options{Language: LanguagePython, PythonRuntime: PythonRuntimeGoogleProtobuf}, "internal/testproto/media/v1/media_mcp.py", "media_mcp.py.golden"},
+		{Options{Language: LanguageKotlin}, "internal/testproto/media/v1/media_mcp.kt", "media_mcp.kt.golden"},
+		{Options{Language: LanguageJava}, mediaJavaOutputPath(), "media_mcp.java.golden"},
+		{Options{Language: LanguageTypeScript}, "internal/testproto/media/v1/media_mcp.ts", "media_mcp.ts.golden"},
+		{Options{Language: LanguageSwift}, "internal/testproto/media/v1/media.mcp.swift", "media.mcp.swift.golden"},
+	}
+
+	for _, tc := range cases {
+		plugin := newMediaProtogenPlugin(t)
 		if err := Generate(plugin, tc.opts); err != nil {
 			t.Fatalf("Generate(%v): %v", tc.opts.Language, err)
 		}

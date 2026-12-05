@@ -15,6 +15,7 @@ type schemaDocument struct {
 	Properties           map[string]schemaDocument `json:"properties,omitempty"`
 	Required             []string                  `json:"required,omitempty"`
 	Enum                 []string                  `json:"enum,omitempty"`
+	Default              any                       `json:"default,omitempty"`
 	Examples             []any                     `json:"examples,omitempty"`
 	Items                any                       `json:"items,omitempty"`
 	AnyOf                []schemaDocument          `json:"anyOf,omitempty"`
@@ -39,7 +40,7 @@ func TestGeneratedSchemasMatchProtoJSONContract(t *testing.T) {
 		if len(schema.Examples) != 1 {
 			t.Fatalf("input examples = %v, want one fixture example", schema.Examples)
 		}
-		if example := exampleObject(t, schema.Examples[0]); example["city"] != "Paris" || example["count"] != float64(2) ||
+		if example := exampleObject(t, schema.Examples[0]); example["city"] != "Paris" || exampleInt64(t, example["count"]) != 2 ||
 			exampleObject(t, example["details"])["label"] != "today" {
 			t.Fatalf("input examples = %v, want parsed fixture example", schema.Examples)
 		}
@@ -330,6 +331,31 @@ func TestGeneratedSchemasMatchProtoJSONContract(t *testing.T) {
 		if !slices.Equal(recursiveNode.Required, []string{"name"}) {
 			t.Fatalf("recursive node required = %v, want [name]", recursiveNode.Required)
 		}
+
+		dynamic := schema.Properties["dynamic"]
+		if got, ok := dynamic.Default.(json.Number); !ok || got.String() != "9007199254740993" {
+			t.Fatalf("dynamic.default = %#v (%T), want json.Number(\"9007199254740993\")", dynamic.Default, dynamic.Default)
+		}
+		if len(dynamic.Examples) != 2 {
+			t.Fatalf("dynamic.examples length = %d, want 2 (%v)", len(dynamic.Examples), dynamic.Examples)
+		}
+		if got, ok := dynamic.Examples[0].(json.Number); !ok || got.String() != "42" {
+			t.Fatalf("dynamic.examples[0] = %#v (%T), want 42", dynamic.Examples[0], dynamic.Examples[0])
+		}
+		if got, ok := dynamic.Examples[1].(json.Number); !ok || got.String() != "9007199254740993" {
+			t.Fatalf("dynamic.examples[1] = %#v (%T), want 9007199254740993", dynamic.Examples[1], dynamic.Examples[1])
+		}
+
+		payload := schema.Properties["payload"]
+		payloadDef := exampleObject(t, payload.Default)
+		if got, ok := payloadDef["cursor"].(json.Number); !ok || got.String() != "9007199254740993" {
+			t.Fatalf("payload.default.cursor = %#v, want 9007199254740993", payloadDef["cursor"])
+		}
+		payloadEx := exampleObject(t, payload.Examples[0])
+		ids := exampleArray(t, payloadEx["ids"])
+		if len(ids) != 2 || ids[0].(json.Number).String() != "42" || ids[1].(json.Number).String() != "9007199254740993" {
+			t.Fatalf("payload.examples[0].ids = %#v, want [42 9007199254740993]", ids)
+		}
 	})
 
 	t.Run("scalar_shapes_support", func(t *testing.T) {
@@ -497,7 +523,9 @@ func decodeSchema(t *testing.T, raw string) schemaDocument {
 	t.Helper()
 
 	var schema schemaDocument
-	if err := json.Unmarshal([]byte(raw), &schema); err != nil {
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&schema); err != nil {
 		t.Fatalf("unmarshal schema: %v", err)
 	}
 
@@ -513,7 +541,9 @@ func decodeNestedSchema(t *testing.T, value any) schemaDocument {
 	}
 
 	var schema schemaDocument
-	if err := json.Unmarshal(raw, &schema); err != nil {
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.UseNumber()
+	if err := dec.Decode(&schema); err != nil {
 		t.Fatalf("unmarshal nested schema: %v", err)
 	}
 
@@ -601,12 +631,37 @@ func exampleStringSlice(t *testing.T, value any) []string {
 func exampleFloat64(t *testing.T, value any) float64 {
 	t.Helper()
 
-	floatValue, ok := value.(float64)
-	if !ok {
-		t.Fatalf("example has type %T, want float64", value)
+	switch typed := value.(type) {
+	case float64:
+		return typed
+	case json.Number:
+		f, err := typed.Float64()
+		if err != nil {
+			t.Fatalf("example json.Number %q as float64: %v", typed, err)
+		}
+		return f
+	default:
+		t.Fatalf("example has type %T, want float64 or json.Number", value)
+		return 0
 	}
+}
 
-	return floatValue
+func exampleInt64(t *testing.T, value any) int64 {
+	t.Helper()
+
+	switch typed := value.(type) {
+	case json.Number:
+		n, err := typed.Int64()
+		if err != nil {
+			t.Fatalf("example json.Number %q as int64: %v", typed, err)
+		}
+		return n
+	case float64:
+		return int64(typed)
+	default:
+		t.Fatalf("example has type %T, want json.Number or float64", value)
+		return 0
+	}
 }
 
 func exampleFloat64Slice(t *testing.T, value any) []float64 {

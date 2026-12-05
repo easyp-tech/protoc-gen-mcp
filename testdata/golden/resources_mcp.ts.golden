@@ -10,7 +10,7 @@ import { DocumentSchema, PlainTextSchema, RawBinarySchema, ServerStatusSchema, S
 
 export type ToolRequestContext = protocGenMcp.ToolRequestContext;
 
-protocGenMcp.checkGencodeVersion(1);
+protocGenMcp.checkGencodeVersion(2);
 
 export interface ResourcesResourceHandler {
   readServerStatus(): Promise<ServerStatus> | ServerStatus;
@@ -73,8 +73,12 @@ export type ResourcesMCPHandlers = {
 };
 
 /** Builds the server declared by internal/testproto/resources/v1/resources.proto and registers its primitives. */
-export function createResourcesMCPServer(handlers: ResourcesMCPHandlers): Server {
-  const server = protocGenMcp.newConfiguredServer("resource-fixture-server", "v1.0.0", true);
+export function createResourcesMCPServer(handlers: ResourcesMCPHandlers, options?: protocGenMcp.ConfiguredServerOptions): Server {
+  const server = protocGenMcp.newConfiguredServer("resource-fixture-server", "v1.0.0", true, {
+    title: "Resource Fixture Server",
+    instructions: "Inspect server status, documents, and UI resources.",
+    ...options,
+  });
   registerResourcesResources(server, handlers.resources);
   return server;
 }

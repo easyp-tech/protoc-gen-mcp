@@ -40,6 +40,7 @@ service ExampleAPI {
       name: "Health"
       title: "Health check"
       annotations: {
+        title: "Health status"
         read_only_hint: true
         idempotent_hint: true
       }
@@ -161,13 +162,36 @@ message DescribeAdvancedShapesRequest {
   optional google.protobuf.Duration ttl = 5;
 
   // payload accepts arbitrary JSON objects.
-  optional google.protobuf.Struct payload = 6;
+  optional google.protobuf.Struct payload = 6 [(mcp.options.v1.field) = {
+    default_value: {
+      object_value: {
+        properties: [
+          { key: "cursor" value: { integer_value: 9007199254740993 } }
+        ]
+      }
+    }
+    examples: [
+      {
+        object_value: {
+          properties: [
+            { key: "ids" value: { array_value: { items: [{ integer_value: 42 }, { integer_value: 9007199254740993 }] } } }
+          ]
+        }
+      }
+    ]
+  }];
 
   // items accepts arbitrary JSON arrays.
   optional google.protobuf.ListValue items = 7;
 
   // dynamic accepts arbitrary JSON values.
-  optional google.protobuf.Value dynamic = 8;
+  optional google.protobuf.Value dynamic = 8 [(mcp.options.v1.field) = {
+    default_value: { integer_value: 9007199254740993 }
+    examples: [
+      { integer_value: 42 },
+      { integer_value: 9007199254740993 }
+    ]
+  }];
 
   // note exercises `StringValue` wrapper support.
   optional google.protobuf.StringValue note = 9;

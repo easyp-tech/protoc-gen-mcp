@@ -67,8 +67,10 @@ func RunResourcesPromptsContract(t *testing.T, cmd *exec.Cmd, opts ContractOptio
 
 	var initialized struct {
 		Capabilities map[string]json.RawMessage `json:"capabilities"`
+		Instructions string                     `json:"instructions"`
 		ServerInfo   struct {
 			Name    string `json:"name"`
+			Title   string `json:"title"`
 			Version string `json:"version"`
 		} `json:"serverInfo"`
 	}
@@ -80,8 +82,13 @@ func RunResourcesPromptsContract(t *testing.T, cmd *exec.Cmd, opts ContractOptio
 			t.Errorf("initialize capabilities missing %q: %s", capability, client.InitializeResult())
 		}
 	}
-	if initialized.ServerInfo.Name != "resource-fixture-server" || initialized.ServerInfo.Version != "v1.0.0" {
-		t.Errorf("serverInfo = %+v, want the proto-declared resource-fixture-server v1.0.0", initialized.ServerInfo)
+	if initialized.ServerInfo.Name != "resource-fixture-server" ||
+		initialized.ServerInfo.Title != "Resource Fixture Server" ||
+		initialized.ServerInfo.Version != "v1.0.0" {
+		t.Errorf("serverInfo = %+v, want the proto-declared resource-fixture-server (Resource Fixture Server) v1.0.0", initialized.ServerInfo)
+	}
+	if initialized.Instructions != "Inspect server status, documents, and UI resources." {
+		t.Errorf("instructions = %q, want %q", initialized.Instructions, "Inspect server status, documents, and UI resources.")
 	}
 	location := opts.AppsCapability
 	if location == "" {

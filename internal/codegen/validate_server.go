@@ -48,6 +48,14 @@ func validateServerModel(model FileModel) error {
 		}
 	}
 	if config := model.ServerConfig; config != nil {
+		if config.GetInstructions() != "" && config.GetInstructionsFile() != "" {
+			return fmt.Errorf("file %s: server instructions and instructions_file are mutually exclusive", model.ProtoPath)
+		}
+		if config.GetInstructionsFile() != "" {
+			if err := validateEmbedPath("instructions_file", config.GetInstructionsFile()); err != nil {
+				return fmt.Errorf("file %s: %w", model.ProtoPath, err)
+			}
+		}
 		if apps := config.GetApps(); apps != nil && apps.Enabled != nil && !apps.GetEnabled() && hasApps {
 			return fmt.Errorf("file %s: apps.enabled=false conflicts with MCP Apps tools/resources", model.ProtoPath)
 		}

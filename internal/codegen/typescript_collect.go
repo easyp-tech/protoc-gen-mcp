@@ -105,6 +105,7 @@ func newTypeScriptMethodModel(serviceName string, method MethodModel, descriptor
 		AppUI:            method.AppUI,
 		RequiredScopes:   method.RequiredScopes,
 		TaskSupport:      method.TaskSupport,
+		MediaFields:      append([]MediaFieldModel(nil), method.MediaFields...),
 	}
 	if descriptorMethod != nil {
 		methodModel.Input = newTypeScriptTypeRefFromMessage(descriptorMethod.Input, currentProtoPath)

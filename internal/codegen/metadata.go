@@ -438,6 +438,8 @@ func materializeExampleValue(v *mcpoptionsv1.ExampleValue) (any, bool) {
 		return k.StringValue, true
 	case *mcpoptionsv1.ExampleValue_NumberValue:
 		return k.NumberValue, true
+	case *mcpoptionsv1.ExampleValue_IntegerValue:
+		return k.IntegerValue, true
 	case *mcpoptionsv1.ExampleValue_BoolValue:
 		return k.BoolValue, true
 	case *mcpoptionsv1.ExampleValue_NullValue:

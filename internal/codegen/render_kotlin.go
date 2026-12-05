@@ -11,7 +11,7 @@ import (
 
 // kotlinRuntimeImports are the tech.easyp.mcp.runtime.kotlin declarations
 // that generated Kotlin files use.
-var kotlinRuntimeImports = []string{"RegisteredTool", "checkGencodeVersion", "iconThemeOrError", "installMcpHandlers", "installMcpHttp", "newConfiguredServer", "normalizeNamespace", "promptName", "registerProtoFiles", "resourceListing", "resourceReadResult", "templateParam", "toolExecutionOrNull", "toolName"}
+var kotlinRuntimeImports = []string{"MediaField", "RegisteredTool", "checkGencodeVersion", "iconThemeOrError", "installMcpHandlers", "installMcpHttp", "newConfiguredServer", "normalizeNamespace", "promptName", "registerProtoFiles", "resourceListing", "resourceReadResult", "templateParam", "toolExecutionOrNull", "toolName"}
 
 func renderKotlinFile(plugin *protogen.Plugin, model JVMFileModel) error {
 	if model.Language != LanguageKotlin {
@@ -121,6 +121,9 @@ func renderKotlinFile(plugin *protogen.Plugin, model JVMFileModel) error {
 	}
 	sort.Strings(kotlinImports)
 	for _, name := range kotlinRuntimeImports {
+		if name == "MediaField" && !jvmModelHasMedia(model) {
+			continue
+		}
 		kotlinImports = append(kotlinImports, "tech.easyp.mcp.runtime.kotlin."+name)
 	}
 	sort.Strings(kotlinImports)
@@ -135,7 +138,7 @@ func renderKotlinFile(plugin *protogen.Plugin, model JVMFileModel) error {
 	}
 	generated.P("@Suppress(\"unused\")")
 	generated.P("private val protocGenMcpRuntimeInit: Unit = run {")
-	generated.P("    checkGencodeVersion(", jvmGencodeVersion, ")")
+	generated.P("    checkGencodeVersion(", jvmGencodeVersionForModel(model), ")")
 	generated.P("    registerProtoFiles(", strings.Join(accessors, ", "), ")")
 	generated.P("}")
 	generated.P()
@@ -190,6 +193,24 @@ func renderKotlinFile(plugin *protogen.Plugin, model JVMFileModel) error {
 			if len(method.RequiredScopes) > 0 {
 				generated.P("            requiredScopes = ", kotlinStringListLiteral(method.RequiredScopes), ",")
 			}
+			if len(method.MediaFields) > 0 {
+				generated.P("            mediaFields = listOf(")
+				for _, mf := range method.MediaFields {
+					parts := []string{
+						"protoName = " + quote(mf.ProtoName),
+						"jsonName = " + quote(mf.JSONName),
+						"kind = " + quote(string(mf.Kind)),
+					}
+					if mf.MIMEType != "" {
+						parts = append(parts, "mimeType = "+quote(mf.MIMEType))
+					}
+					if mf.MIMETypeField != "" {
+						parts = append(parts, "mimeTypeField = "+quote(mf.MIMETypeField))
+					}
+					generated.P("                MediaField(", strings.Join(parts, ", "), "),")
+				}
+				generated.P("            ),")
+			}
 			generated.P("        ),")
 			generated.P("    )")
 			_ = outputType
@@ -238,6 +259,9 @@ func renderKotlinServerFactory(generated *protogen.GeneratedFile, model JVMFileM
 	if len(model.Resources) > 0 {
 		properties = append(properties, "val resources: "+fileName+"ResourceHandler")
 	}
+	if model.Factory.InstructionsFile != "" {
+		properties = append(properties, "val instructions: String")
+	}
 	generated.P()
 	generated.P("/** Business handlers for every MCP primitive in ", model.ProtoPath, ". */")
 	if len(properties) == 0 {
@@ -256,6 +280,14 @@ func renderKotlinServerFactory(generated *protogen.GeneratedFile, model JVMFileM
 	generated.P("        name = ", quote(model.Factory.Name), ",")
 	generated.P("        version = ", quote(model.Factory.Version), ",")
 	generated.P("        apps = ", fmt.Sprintf("%t", model.Factory.Apps), ",")
+	if model.Factory.Title != "" {
+		generated.P("        title = ", kotlinStringLiteral(model.Factory.Title), ",")
+	}
+	if model.Factory.Instructions != "" {
+		generated.P("        instructions = ", kotlinStringLiteral(model.Factory.Instructions), ",")
+	} else if model.Factory.InstructionsFile != "" {
+		generated.P("        instructions = handlers.instructions,")
+	}
 	generated.P("    )")
 	for _, service := range model.Services {
 		generated.P("    ", service.RegisterName, "(server, handlers.", jvmLowerCamelIdentifier(service.ProtoName), ")")

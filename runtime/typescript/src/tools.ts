@@ -1,11 +1,13 @@
-import { createRegistry, fromJson, toJson } from "@bufbuild/protobuf";
+import { clearField, clone, createRegistry, fromJson, toJson } from "@bufbuild/protobuf";
 import type { DescFile, DescMessage, JsonValue, MessageShape, Registry } from "@bufbuild/protobuf";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError } from "@modelcontextprotocol/sdk/types.js";
 import type {
+  AudioContent,
   CallToolRequest,
   CallToolResult,
+  ImageContent,
   ServerNotification,
   ServerRequest,
   Tool,
@@ -37,6 +39,14 @@ export type ToolExecutionMetadata = {
   taskSupport: "optional" | "required";
 };
 
+export type MediaFieldMetadata = {
+  protoName: string;
+  jsonName: string;
+  kind: "image" | "audio";
+  mimeType?: string;
+  mimeTypeField?: string;
+};
+
 /** One generated tool: MCP metadata, schemas, Protobuf-ES descriptors and handler. */
 export type RegisteredTool = {
   name: string;
@@ -55,6 +65,7 @@ export type RegisteredTool = {
   execution?: ToolExecutionMetadata;
   meta?: Record<string, unknown>;
   requiredScopes?: string[];
+  mediaFields?: MediaFieldMetadata[];
 };
 
 type ServerToolRegistry = {
@@ -210,9 +221,32 @@ export async function dispatchToolCall(
     return toolErrorResult(error);
   }
 
+  const mediaFields = tool.mediaFields ?? [];
+  let mediaBlocks: Array<ImageContent | AudioContent> = [];
+  let outputMessage = response as MessageShape<typeof tool.outputSchema>;
+  if (mediaFields.length > 0) {
+    const extracted = extractMediaContent(tool.name, tool.outputSchema, outputMessage, mediaFields);
+    if (extracted.toolError !== undefined) {
+      return toolErrorResult(extracted.toolError);
+    }
+    mediaBlocks = extracted.blocks;
+    try {
+      const cloned = clone(tool.outputSchema, outputMessage);
+      for (const mf of mediaFields) {
+        const field = tool.outputSchema.fields.find((f) => f.name === mf.protoName);
+        if (field !== undefined) {
+          clearField(cloned, field);
+        }
+      }
+      outputMessage = cloned;
+    } catch (error) {
+      throw new Error(`mcpruntime: marshal output for tool '${tool.name}': ${errorMessage(error)}`);
+    }
+  }
+
   let payload: JsonValue;
   try {
-    payload = toJson(tool.outputSchema, response as MessageShape<typeof tool.outputSchema>, {
+    payload = toJson(tool.outputSchema, outputMessage, {
       alwaysEmitImplicit: true,
       registry: tool.registry,
     }) as JsonValue;
@@ -223,11 +257,78 @@ export async function dispatchToolCall(
     throw new Error(`mcpruntime: marshal output for tool '${tool.name}': generated output must be a JSON object`);
   }
   const structuredContent = payload as Record<string, unknown>;
+  for (const mf of mediaFields) {
+    delete structuredContent[mf.jsonName];
+  }
   assertValid(tool.name, "output", tool.validateOutput, structuredContent);
   return {
-    content: [{ type: "text", text: JSON.stringify(structuredContent) }],
+    content: [{ type: "text", text: JSON.stringify(structuredContent) }, ...mediaBlocks],
     structuredContent,
   };
+}
+
+function extractMediaContent(
+  toolName: string,
+  schema: DescMessage,
+  response: MessageShape<DescMessage>,
+  mediaFields: MediaFieldMetadata[],
+): { blocks: Array<ImageContent | AudioContent>; toolError?: string } {
+  const blocks: Array<ImageContent | AudioContent> = [];
+  const record = response as unknown as Record<string, unknown>;
+
+  for (const mf of mediaFields) {
+    const field = schema.fields.find((f) => f.name === mf.protoName);
+    if (field === undefined) {
+      throw new Error(`mcpruntime: tool '${toolName}' media field '${mf.protoName}' not found`);
+    }
+    const blobs: Uint8Array[] = [];
+    if (field.fieldKind === "list") {
+      const listVal = record[field.localName];
+      if (Array.isArray(listVal)) {
+        for (const item of listVal) {
+          if (item instanceof Uint8Array && item.byteLength > 0) {
+            blobs.push(item);
+          }
+        }
+      }
+    } else {
+      const val = record[field.localName];
+      if (val instanceof Uint8Array && val.byteLength > 0) {
+        blobs.push(val);
+      }
+    }
+
+    if (blobs.length === 0) {
+      continue;
+    }
+
+    let mimeType = (mf.mimeType ?? "").trim();
+    if (mf.mimeTypeField !== undefined && mf.mimeTypeField !== "") {
+      const mimeField = schema.fields.find((f) => f.name === mf.mimeTypeField);
+      if (mimeField === undefined) {
+        throw new Error(`mcpruntime: tool '${toolName}' mime_type_field '${mf.mimeTypeField}' not found`);
+      }
+      const rawMime = record[mimeField.localName];
+      mimeType = typeof rawMime === "string" ? rawMime.trim() : "";
+      if (mimeType === "") {
+        return {
+          blocks: [],
+          toolError: `tool '${toolName}': media field '${mf.protoName}' has non-empty data but '${mf.mimeTypeField}' is empty`,
+        };
+      }
+    }
+
+    for (const blob of blobs) {
+      const data = Buffer.from(blob).toString("base64");
+      if (mf.kind === "image") {
+        blocks.push({ type: "image", data, mimeType });
+      } else {
+        blocks.push({ type: "audio", data, mimeType });
+      }
+    }
+  }
+
+  return { blocks };
 }
 
 /** Builds a Protobuf-ES registry from generated file descriptors and their imports. */

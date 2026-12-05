@@ -47,6 +47,7 @@ type JVMMethodModel struct {
 	RequiredScopes   []string
 	// TaskSupport mcpoptionsv1.TaskSupport mirrors the shared method contract.
 	TaskSupport mcpoptionsv1.TaskSupport
+	MediaFields []MediaFieldModel
 }
 
 type JVMTypeGraph struct {

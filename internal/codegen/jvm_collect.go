@@ -83,6 +83,7 @@ func newJVMMethodModel(serviceName string, method MethodModel, descriptorMethod 
 		AppUI:            method.AppUI,
 		RequiredScopes:   method.RequiredScopes,
 		TaskSupport:      method.TaskSupport,
+		MediaFields:      append([]MediaFieldModel(nil), method.MediaFields...),
 	}
 	if descriptorMethod != nil {
 		methodModel.Input = newJVMTypeRefFromMessage(descriptorMethod.Input, currentProtoPath)

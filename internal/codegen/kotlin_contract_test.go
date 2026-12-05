@@ -115,9 +115,9 @@ func TestKotlinContract_RawSchemaProjectionAndValidation(t *testing.T) {
 		"private fun loadSchema(rawSchemaJson: String): JsonObject",
 		"validateJson(tool.inputSchemaJson, arguments)",
 		"parseProtoJson(arguments.toString(), tool.requestBuilder())",
-		"marshalProtoJson(responseMessage)",
+		"marshalProtoJson(outputMessage)",
 		"validateJson(tool.outputSchemaJson, payload)",
-		"CallToolResult(content = listOf(TextContent(text = textPayload)), structuredContent = payload)",
+		"CallToolResult(content = content, structuredContent = payload)",
 	}
 	assertKotlinContains(t, generated, wantSnippets...)
 }

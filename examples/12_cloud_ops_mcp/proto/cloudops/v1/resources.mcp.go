@@ -286,8 +286,8 @@ type ResourcesMCPHandlers struct {
 }
 
 // NewResourcesMCPServer constructs and populates an official MCP SDK server.
-func NewResourcesMCPServer(ctx context.Context, handlers ResourcesMCPHandlers) (*mcp.Server, error) {
-	server, err := mcpruntime.NewConfiguredServer("resources.proto", "v0.0.1", true)
+func NewResourcesMCPServer(ctx context.Context, handlers ResourcesMCPHandlers, opts ...mcpruntime.ServerOption) (*mcp.Server, error) {
+	server, err := mcpruntime.NewConfiguredServer("resources.proto", "v0.0.1", true, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -309,6 +309,6 @@ func RegisterFile_cloudops_v1_resources_protoResources(ctx context.Context, serv
 type File_cloudops_v1_resources_protoMCPHandlers = ResourcesMCPHandlers
 
 // Deprecated: use NewResourcesMCPServer.
-func NewFile_cloudops_v1_resources_protoMCPServer(ctx context.Context, handlers ResourcesMCPHandlers) (*mcp.Server, error) {
-	return NewResourcesMCPServer(ctx, handlers)
+func NewFile_cloudops_v1_resources_protoMCPServer(ctx context.Context, handlers ResourcesMCPHandlers, opts ...mcpruntime.ServerOption) (*mcp.Server, error) {
+	return NewResourcesMCPServer(ctx, handlers, opts...)
 }

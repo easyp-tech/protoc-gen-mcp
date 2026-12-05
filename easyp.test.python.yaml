@@ -9,6 +9,9 @@ generate:
         path: internal/testproto/example
         root: "."
     - directory:
+        path: internal/testproto/media
+        root: "."
+    - directory:
         path: internal/testproto/prompts
         root: "."
     - directory:

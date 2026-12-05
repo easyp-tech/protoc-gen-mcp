@@ -20,6 +20,7 @@ from ._resources import (
 )
 from ._server import APP_EXTENSION_ID, APP_HTML_MIME_TYPE, ConfiguredServer, new_configured_server
 from ._tools import (
+    MediaField,
     RegisteredTool,
     ToolRegistry,
     ToolRequestContext,
@@ -31,7 +32,7 @@ from ._tools import (
     tool_name,
 )
 from ._util import identity, maybe_await, message_to_json
-from ._version import GENCODE_VERSION, __version__, check_gencode_version
+from ._version import GENCODE_VERSION, MIN_GENCODE_VERSION, __version__, check_gencode_version
 
 __all__ = [
     "APP_EXTENSION_ID",
@@ -42,6 +43,8 @@ __all__ = [
     "new_http_app",
     "new_configured_server",
     "GENCODE_VERSION",
+    "MIN_GENCODE_VERSION",
+    "MediaField",
     "PromptRegistry",
     "RegisteredPrompt",
     "RegisteredResource",
