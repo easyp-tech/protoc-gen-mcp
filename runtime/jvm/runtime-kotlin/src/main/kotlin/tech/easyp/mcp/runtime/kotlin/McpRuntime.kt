@@ -480,13 +480,16 @@ fun newConfiguredServer(
         prompts = io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities.Prompts(listChanged = false),
         experimental = experimental,
     )
-    return Server(
-        io.modelcontextprotocol.kotlin.sdk.types.Implementation(
-            name = name,
-            version = version.ifEmpty { "v0.0.1" },
-            title = title?.ifEmpty { null },
-        ),
-        io.modelcontextprotocol.kotlin.sdk.server.ServerOptions(capabilities),
-        instructions = instructions?.ifEmpty { null },
+    val serverInfo = io.modelcontextprotocol.kotlin.sdk.types.Implementation(
+        name = name,
+        version = version.ifEmpty { "v0.0.1" },
+        title = title?.ifEmpty { null },
     )
+    val serverOptions = io.modelcontextprotocol.kotlin.sdk.server.ServerOptions(capabilities)
+    val nonEmptyInstructions = instructions?.takeIf { it.isNotEmpty() }
+    return if (nonEmptyInstructions != null) {
+        Server(serverInfo, serverOptions, instructions = nonEmptyInstructions)
+    } else {
+        Server(serverInfo, serverOptions)
+    }
 }
