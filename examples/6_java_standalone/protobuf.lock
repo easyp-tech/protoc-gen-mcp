@@ -1,0 +1,7 @@
+# protobuf.lock - GENERATED FILE, DO NOT EDIT MANUALLY
+version: v1
+modules:
+    - source: github.com/easyp-tech/protoc-gen-mcp
+      version: v1.2.0
+      commit: 993abf2bcab1f23abeaa01cf6127014d107f2a2a
+      hash: h1:5JsltjfQArbL6vNfMcvDMCyC7/Qz7iL/h0zpnhkRDOE=

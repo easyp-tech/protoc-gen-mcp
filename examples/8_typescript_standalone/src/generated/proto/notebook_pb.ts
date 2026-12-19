@@ -4,8 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Timestamp } from "../google/protobuf/timestamp_pb.js";
-import { file_google_protobuf_timestamp } from "../google/protobuf/timestamp_pb.js";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_mcp_options_v1_options } from "../mcp/options/v1/options_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 

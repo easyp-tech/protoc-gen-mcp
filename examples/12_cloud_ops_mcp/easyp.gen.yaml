@@ -1,0 +1,15 @@
+version: v1
+plugins:
+    - name: go
+      out: proto
+      opts:
+        paths:
+            - source_relative
+    - command:
+        - go
+        - run
+        - ../../cmd/protoc-gen-mcp
+      out: proto
+      opts:
+        paths:
+            - source_relative

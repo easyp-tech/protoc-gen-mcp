@@ -15,7 +15,7 @@ architecture unless explicitly revised.
   `internal/pythontest`; they must not depend on globally installed Python
   packages such as `protobuf`
 - Gradle 9.2+ and JDK 17+ for JVM compile-gate verification
-- `easyp v0.15.2-rc1` (the version `.github/workflows/tests.yml` installs)
+- `easyp v1.2.0` (the version `.github/workflows/tests.yml` installs)
   for repository linting and code generation workflows
 - `google.golang.org/protobuf` for code generation, reflection, and ProtoJSON
 - `google.protobuf` for Python generated modules and ProtoJSON conversion
@@ -94,7 +94,7 @@ architecture unless explicitly revised.
   `GENCODE_VERSION` in `Version.swift` moves with `swiftGencodeVersion`
 - `internal/examplemcp/swift`: SwiftPM fixture server (stdio tools, resources
   and prompts, HTTP on Hummingbird) built from the committed output of
-  `easyp.test.swift.yaml`; `internal/examplemcp/swift_test.go` runs the shared
+  `test.swift.easyp.gen.yaml`; `internal/examplemcp/swift_test.go` runs the shared
   contracts against it and skips without `swift`
 - `internal/codegen/testdata/node`: pinned npm package (official TypeScript
   SDK, Protobuf-ES, Ajv) used by the TypeScript compile, runtime and stdio tests
@@ -114,13 +114,17 @@ architecture unless explicitly revised.
 - `examples`: runnable projects across all targets — `1_helloworld`,
   `11_protobuf_first_mcp`, `12_cloud_ops_mcp`, and `13_media_mcp` (Go),
   `5_python_standalone`, `6_java_standalone`, `7_kotlin_standalone`,
-  `8_typescript_standalone`, `9_swift_standalone`; `examples/easyp.yaml` and
-  `easyp.lock` resolve `mcp/options/v1` from GitHub, not the local root
-- `easyp.yaml` (shipped options), `easyp.test.yaml` (Go output for test
-  fixtures including `media/v1`), `easyp.test.python.yaml` (Python output for
-  the config, example, media, prompts and resources fixtures),
-  `easyp.test.swift.yaml` (Swift output for the SwiftPM fixture server; needs
-  `protoc-gen-swift` on `PATH`), `easyp.showcase.yaml` (examples 11 and 13)
+  `8_typescript_standalone`, `9_swift_standalone`; each standalone example pins
+  `github.com/easyp-tech/protoc-gen-mcp` in its own `protobuf.mod` and
+  `protobuf.lock` rather than using the local root
+- Root EasyP v1 configs: `protobuf.mod`, `protobuf.lock`, `easyp.yaml`
+  (lint policy for `mcp` and `internal/testproto`), `easyp.gen.yaml` (shipped
+  options), `test.easyp.gen.yaml` (Go output for test fixtures including
+  `media/v1`), `test.python.easyp.gen.yaml` (Python output for the config,
+  example, media, prompts and resources fixtures), `test.swift.easyp.gen.yaml`
+  (Swift output for the SwiftPM fixture server; needs `protoc-gen-swift` on
+  `PATH`), `showcase.easyp.yaml` and `showcase.easyp.gen.yaml` (examples 11
+  and 13)
 - `.github/workflows`: `tests.yml` (CI and coverage gate), `release.yml`;
   `.goreleaser.yaml` packages the plugin binary
 
@@ -292,7 +296,7 @@ architecture unless explicitly revised.
 - Do not introduce a manual end-user tool-binding API in MVP
 - Prefer compile-time generator errors over runtime ambiguity
 - When generator output for `internal/testproto` changes, regenerate it through
-  `easyp.test.yaml` and refresh the matching golden snapshot
+  `test.easyp.gen.yaml` and refresh the matching golden snapshot
 - Repository verification should use `easyp`; avoid ad hoc direct generation
   flows for development checks
 - Keep `mcp/options/v1/options.proto` as the source of truth for the
@@ -303,16 +307,14 @@ architecture unless explicitly revised.
 
 ## Commands
 
-- Validate configs: `easyp --cfg easyp.yaml validate-config`,
-  `easyp --cfg easyp.test.yaml validate-config`
-- Lint / generate shipped options: `easyp --cfg easyp.yaml lint -p mcp -r .`,
-  `easyp --cfg easyp.yaml generate -p mcp -r .`
+- Validate configs: `easyp validate-config`
+- Lint / generate shipped options: `easyp lint -p mcp`, `easyp generate`
 - Lint / generate test fixtures:
-  `easyp --cfg easyp.test.yaml lint -p internal/testproto -r .`,
-  `easyp --cfg easyp.test.yaml generate -p internal/testproto -r .`,
-  `easyp --cfg easyp.test.python.yaml generate -p internal/testproto -r .`
+  `easyp lint -p internal/testproto`,
+  `easyp generate --config test.easyp.gen.yaml`,
+  `easyp generate --config test.python.easyp.gen.yaml`
 - Generate the showcase:
-  `easyp --cfg easyp.showcase.yaml generate -p examples/11_protobuf_first_mcp/proto -r .`
+  `easyp generate --config showcase.easyp.gen.yaml`
 - Generate standalone examples: `cd examples && make generate`
 - Prepare the TypeScript runtime and harness:
   `cd runtime/typescript && npm ci && npm run build`, then
@@ -320,7 +322,7 @@ architecture unless explicitly revised.
 - Build and test the JVM runtime: `gradle --no-daemon -p runtime/jvm build`
 - Build `protoc-gen-swift`: `swift package resolve && swift build -c release --product protoc-gen-swift --package-path .build/checkouts/swift-protobuf`,
   then regenerate Swift fixtures with it on `PATH`:
-  `easyp --cfg easyp.test.swift.yaml generate -p internal/testproto -r .`
+  `easyp generate --config test.swift.easyp.gen.yaml`
 - Test the Swift runtime: `swift test`; Swift contracts:
   `go test ./internal/examplemcp -run TestSwift -count=1`
 - Build and install the JVM test servers:

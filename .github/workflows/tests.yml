@@ -61,7 +61,7 @@ jobs:
           /opt/swift/usr/bin/swift --version
 
       - name: Install easyp
-        run: go install github.com/easyp-tech/easyp/cmd/easyp@v0.15.2-rc1
+        run: go install github.com/easyp-tech/easyp/cmd/easyp@v1.2.0
 
       - name: Install protoc plugins
         run: |
@@ -80,28 +80,22 @@ jobs:
           npm run build
 
       - name: Validate configs
-        run: |
-          easyp --cfg easyp.yaml validate-config
-          easyp --cfg easyp.test.yaml validate-config
-          easyp --cfg easyp.test.python.yaml validate-config
-          easyp --cfg easyp.test.swift.yaml validate-config
-          easyp --cfg easyp.showcase.yaml validate-config
+        run: easyp validate-config
 
       - name: Lint protobuf packages
         run: |
-          easyp --cfg easyp.yaml lint -p mcp -r .
-          easyp --cfg easyp.test.yaml lint -p internal/testproto -r .
-          easyp --cfg easyp.showcase.yaml lint -p examples/11_protobuf_first_mcp/proto -r .
-          easyp --cfg easyp.showcase.yaml lint -p examples/13_media_mcp/proto -r .
+          easyp lint -p mcp
+          easyp lint -p internal/testproto
+          easyp lint --config showcase.easyp.yaml -p examples/11_protobuf_first_mcp/proto
+          easyp lint --config showcase.easyp.yaml -p examples/13_media_mcp/proto
 
       - name: Regenerate protobuf packages
         run: |
-          easyp --cfg easyp.yaml generate -p mcp -r .
-          easyp --cfg easyp.test.yaml generate -p internal/testproto -r .
-          easyp --cfg easyp.test.python.yaml generate -p internal/testproto -r .
-          easyp --cfg easyp.test.swift.yaml generate -p internal/testproto -r .
-          easyp --cfg easyp.showcase.yaml generate -p examples/11_protobuf_first_mcp/proto -r .
-          easyp --cfg easyp.showcase.yaml generate -p examples/13_media_mcp/proto -r .
+          easyp generate
+          easyp generate --config test.easyp.gen.yaml
+          easyp generate --config test.python.easyp.gen.yaml
+          easyp generate --config test.swift.easyp.gen.yaml
+          easyp generate --config showcase.easyp.gen.yaml
 
       - name: Regenerate example artifacts
         run: |
@@ -183,7 +177,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Install easyp
-        run: go install github.com/easyp-tech/easyp/cmd/easyp@v0.15.2-rc1
+        run: go install github.com/easyp-tech/easyp/cmd/easyp@v1.2.0
 
       - name: Install Node
         uses: actions/setup-node@v4

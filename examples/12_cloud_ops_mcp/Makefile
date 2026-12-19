@@ -1,12 +1,12 @@
 .PHONY: generate lint test run-stdio run-http
 
 generate:
-	easyp --cfg easyp.yaml mod download
-	easyp --cfg easyp.yaml generate -p . -r .
+	easyp mod download
+	easyp generate
 
 lint:
-	easyp --cfg easyp.yaml mod download
-	easyp --cfg easyp.yaml lint -p . -r proto
+	easyp mod download
+	easyp lint
 
 test:
 	go test -count=1 ./...

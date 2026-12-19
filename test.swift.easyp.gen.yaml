@@ -1,0 +1,19 @@
+# Swift fixtures for the SwiftPM harness in internal/examplemcp/swift.
+# protoc-gen-swift must be on PATH (swift-protobuf 1.39.0 or later).
+version: v1
+inputs:
+  paths:
+    - internal/testproto
+plugins:
+  - name: swift
+    out: internal/examplemcp/swift/Sources/SwiftFixtureServer/Generated
+  - command:
+      - go
+      - run
+      - ./cmd/protoc-gen-mcp
+    out: internal/examplemcp/swift/Sources/SwiftFixtureServer/Generated
+    opts:
+      lang:
+        - swift
+      paths:
+        - source_relative

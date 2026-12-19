@@ -1,0 +1,18 @@
+version: v1
+inputs:
+    paths:
+        - proto
+plugins:
+    - name: java
+      out: src/generated/main/java
+      with_imports: true
+    - command:
+        - go
+        - run
+        - ../../cmd/protoc-gen-mcp
+      out: src/generated/main/java
+      opts:
+        lang:
+            - java
+        paths:
+            - source_relative

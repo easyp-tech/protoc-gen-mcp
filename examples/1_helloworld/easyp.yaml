@@ -1,0 +1,18 @@
+version: v1
+linters:
+    default: STANDARD
+    enable:
+        - UNARY_RPC
+    disable:
+        - PACKAGE_DIRECTORY_MATCH
+        - PACKAGE_SAME_DIRECTORY
+        - PACKAGE_NO_IMPORT_CYCLE
+        - SYNTAX_SPECIFIED
+        - FIELD_NOT_REQUIRED
+    allow_comment_ignores: false
+    settings:
+        ENUM_ZERO_VALUE_SUFFIX:
+            suffix: NONE
+        SERVICE_SUFFIX:
+            suffix: API
+breaking: {}

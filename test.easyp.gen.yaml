@@ -1,0 +1,19 @@
+# Go output for the shared test fixtures (internal/testproto).
+version: v1
+inputs:
+  paths:
+    - internal/testproto
+plugins:
+  - name: go
+    out: .
+    opts:
+      paths:
+        - source_relative
+  - command:
+      - go
+      - run
+      - ./cmd/protoc-gen-mcp
+    out: .
+    opts:
+      paths:
+        - source_relative
