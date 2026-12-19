@@ -8,8 +8,8 @@ generate: setup
 	go run ../../internal/devtools/protobufesnormalize $$(find src/generated -name '*_pb.ts' -type f | sort)
 
 lint:
-	easyp --cfg easyp.yaml mod download
-	easyp --cfg easyp.yaml lint -p proto -r .
+	easyp mod download
+	easyp lint
 
 build: generate
 	npm run typecheck

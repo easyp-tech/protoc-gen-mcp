@@ -1,13 +1,13 @@
 .PHONY: build clean generate lint run
 
 generate:
-	easyp --cfg easyp.yaml mod download
-	easyp --cfg easyp.yaml generate -p proto -r .
+	easyp mod download
+	easyp generate
 	rm -rf google src/generated/main/java/com/google
 
 lint:
-	easyp --cfg easyp.yaml mod download
-	easyp --cfg easyp.yaml lint -p proto -r .
+	easyp mod download
+	easyp lint
 
 build:
 	gradle --no-daemon build

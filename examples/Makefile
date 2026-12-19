@@ -7,8 +7,7 @@ clean-build-artifacts:
 
 generate:
 	$(MAKE) clean-build-artifacts
-	easyp --cfg easyp.yaml mod download
-	easyp --cfg easyp.yaml generate -p . -r .
+	cd 1_helloworld && easyp mod download && easyp generate
 	$(MAKE) -C 5_python_standalone generate
 	$(MAKE) -C 6_java_standalone generate
 	$(MAKE) -C 7_kotlin_standalone generate
@@ -18,8 +17,7 @@ generate:
 
 lint:
 	$(MAKE) clean-build-artifacts
-	easyp --cfg easyp.yaml mod download
-	easyp --cfg easyp.yaml lint -p . -r .
+	cd 1_helloworld && easyp mod download && easyp lint
 	$(MAKE) -C 5_python_standalone lint
 	$(MAKE) -C 6_java_standalone lint
 	$(MAKE) -C 7_kotlin_standalone lint

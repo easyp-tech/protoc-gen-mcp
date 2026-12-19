@@ -19,13 +19,13 @@ $(VENV_STAMP): pyproject.toml $(wildcard $(RUNTIME)/pyproject.toml) | $(VENV_PYT
 setup: $(VENV_STAMP)
 
 generate:
-	easyp --cfg easyp.yaml mod download
-	easyp --cfg easyp.yaml generate -p . -r .
+	easyp mod download
+	easyp generate
 	rm -rf google
 
 lint:
-	easyp --cfg easyp.yaml mod download
-	easyp --cfg easyp.yaml lint -p . -r .
+	easyp mod download
+	easyp lint
 
 run: setup
 	$(VENV_PYTHON) server.py

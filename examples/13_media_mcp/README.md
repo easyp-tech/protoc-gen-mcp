@@ -11,8 +11,8 @@ This Go example demonstrates the `v1.2.0` features in one runnable stdio MCP ser
 From the repository root:
 
 ```bash
-easyp --cfg easyp.showcase.yaml lint -p examples/13_media_mcp/proto -r .
-easyp --cfg easyp.showcase.yaml generate -p examples/13_media_mcp/proto -r .
+easyp lint --config showcase.easyp.yaml -p examples/13_media_mcp/proto
+easyp generate --config showcase.easyp.gen.yaml
 ```
 
 ## Run & Test

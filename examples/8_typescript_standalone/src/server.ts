@@ -2,11 +2,11 @@ import { createServer } from "node:http";
 import { parseArgs } from "node:util";
 
 import { create } from "@bufbuild/protobuf";
+import { TimestampSchema } from "@bufbuild/protobuf/wkt";
 import { InvalidTokenError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ErrorCode, McpError, type GetPromptResult, type Resource } from "@modelcontextprotocol/sdk/types.js";
 
-import { TimestampSchema } from "./generated/google/protobuf/timestamp_pb.js";
 import {
   createNotebookMCPHttpHandler,
   createNotebookMCPServer,

@@ -1,0 +1,20 @@
+version: v1
+inputs:
+    paths:
+        - proto
+plugins:
+    - name: python
+      out: .
+      with_imports: true
+    - command:
+        - go
+        - run
+        - ../../cmd/protoc-gen-mcp
+      out: .
+      opts:
+        lang:
+            - python
+        paths:
+            - source_relative
+        python_runtime:
+            - google.protobuf

@@ -115,15 +115,15 @@ checked in, so **you do not need Easyp to run the example**. To regenerate,
 use the Easyp version that CI pins in `.github/workflows/tests.yml`:
 
 ```bash
-curl -fsSL https://easyp.tech/install.sh | sh -s -- v0.17.0
+curl -fsSL https://easyp.tech/install.sh | sh -s -- v1.2.0
 export PATH="$HOME/.local/bin:$PATH"
-easyp --cfg easyp.showcase.yaml generate -p examples/11_protobuf_first_mcp/proto -r .
+easyp generate --config showcase.easyp.gen.yaml
 go test ./examples/11_protobuf_first_mcp/...
 ```
 
 This intentionally uses the **local repository's**
 `mcp/options/v1/options.proto`, not the older released protobuf options
-from the pinned standalone `examples/easyp.yaml`.
+pinned in the standalone examples' `protobuf.mod` files.
 
 ## What the UI example does (and does not)
 

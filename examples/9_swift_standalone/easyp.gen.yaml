@@ -1,0 +1,17 @@
+version: v1
+inputs:
+    paths:
+        - proto
+plugins:
+    - name: swift
+      out: Sources/NotebookServer/Generated
+    - command:
+        - go
+        - run
+        - ../../cmd/protoc-gen-mcp
+      out: Sources/NotebookServer/Generated
+      opts:
+        lang:
+            - swift
+        paths:
+            - source_relative

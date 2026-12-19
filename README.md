@@ -186,73 +186,81 @@ standard Go plugin, install it first:
 go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
 ```
 
-Example `easyp.yaml` with every target enabled (keep only the ones you need):
+Example `protobuf.mod` and `easyp.gen.yaml` with every target enabled (keep only the ones you need):
+
+```
+# protobuf.mod
+module github.com/example/my-mcp-server
+
+roots (
+	.
+)
+
+require github.com/easyp-tech/protoc-gen-mcp v1.2.0
+```
 
 ```yaml
-deps:
-  - github.com/easyp-tech/protoc-gen-mcp
-
-generate:
-  inputs:
-    - directory:
-        path: proto
-        root: "."
-  plugins:
-    # Go
-    - name: go
-      out: .
-      opts:
-        paths: source_relative
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
-      out: .
-      opts:
-        paths: source_relative
-    # Python
-    - name: python
-      with_imports: true
-      out: .
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
-      out: .
-      opts:
-        lang: python
-        # python_handler: protobuf            # raw *_pb2 handlers
-        # python_handler: dataclass+protobuf  # both, raw ones in *_mcp_pb.py
-    # Java and Kotlin both need protobuf Java output; Kotlin also needs
-    # protobuf Kotlin output (examples 6 and 7)
-    - name: java
-      with_imports: true
-      out: src/generated/main/java
-    - name: kotlin # Kotlin only
-      out: src/generated/main/kotlin
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
-      out: src/generated/main/java # src/generated/main/kotlin for lang=kotlin
-      opts:
-        paths: source_relative
-        lang: java # or kotlin
-    # TypeScript
-    - command: ["./node_modules/.bin/protoc-gen-es"]
-      with_imports: true
-      out: src/generated
-      opts:
-        target: ts
-        import_extension: js
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
-      out: src/generated
-      opts:
-        lang: typescript
-    # Swift: protoc-gen-swift must be on PATH
-    - name: swift
-      out: Sources/App/Generated
-    - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
-      out: Sources/App/Generated
-      opts:
-        paths: source_relative
-        lang: swift
+# easyp.gen.yaml
+version: v1
+inputs:
+  paths:
+    - proto
+plugins:
+  # Go
+  - name: go
+    out: .
+    opts:
+      paths: source_relative
+  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
+    out: .
+    opts:
+      paths: source_relative
+  # Python
+  - name: python
+    with_imports: true
+    out: .
+  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
+    out: .
+    opts:
+      lang: python
+      # python_handler: protobuf            # raw *_pb2 handlers
+      # python_handler: dataclass+protobuf  # both, raw ones in *_mcp_pb.py
+  # Java and Kotlin both need protobuf Java output; Kotlin also needs
+  # protobuf Kotlin output (examples 6 and 7)
+  - name: java
+    with_imports: true
+    out: src/generated/main/java
+  - name: kotlin # Kotlin only
+    out: src/generated/main/kotlin
+  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
+    out: src/generated/main/java # src/generated/main/kotlin for lang=kotlin
+    opts:
+      paths: source_relative
+      lang: java # or kotlin
+  # TypeScript
+  - command: ["./node_modules/.bin/protoc-gen-es"]
+    with_imports: true
+    out: src/generated
+    opts:
+      target: ts
+      import_extension: js
+  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
+    out: src/generated
+    opts:
+      lang: typescript
+  # Swift: protoc-gen-swift must be on PATH
+  - name: swift
+    out: Sources/App/Generated
+  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
+    out: Sources/App/Generated
+    opts:
+      paths: source_relative
+      lang: swift
 ```
 
 ```bash
-easyp --cfg easyp.yaml mod download
-easyp --cfg easyp.yaml generate -p proto -r .
+easyp mod tidy
+easyp generate
 ```
 
 Pin a release tag (not `@latest`) for reproducible builds. Protos used only for Python,
@@ -622,8 +630,8 @@ go test ./...
 
 JVM tests need JDK 17+ and Gradle 9.2+ and Swift tests a Swift 6.4+
 toolchain; both skip otherwise. Fixtures and examples are regenerated with
-`easyp` (`easyp.test.yaml`, `easyp.test.swift.yaml` with `protoc-gen-swift` on
-`PATH`, `easyp.showcase.yaml`,
+`easyp` (`test.easyp.gen.yaml`, `test.swift.easyp.gen.yaml` with `protoc-gen-swift` on
+`PATH`, `showcase.easyp.gen.yaml`,
 `examples/Makefile`); [AGENTS.md](AGENTS.md) lists every command and the
 repository layout. Releases publish the `protoc-gen-mcp` binary through
 [GoReleaser](.goreleaser.yaml); downstream projects compile generated sources

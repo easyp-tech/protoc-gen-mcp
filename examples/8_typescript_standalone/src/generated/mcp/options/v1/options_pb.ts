@@ -4,8 +4,9 @@
 //
 // These options are the proto contract between user-authored .proto files and
 // the generator. The generator reads these annotations at code-generation time
-// to produce Go MCP tool bindings, JSON Schema definitions, and runtime
-// registration helpers.
+// to produce MCP bindings (tools, prompts, resources and server factories) for
+// every supported target language, together with their JSON Schema
+// definitions and registration helpers.
 //
 // This revision aligns the proto contract with MCP spec 2025-11-25, adding
 // ToolAnnotations, Icon, OneofOptions, ExecutionOptions, hidden method
@@ -21,15 +22,15 @@
 
 import type { GenEnum, GenExtension, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, extDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { EnumOptions as EnumOptions$1, EnumValueOptions as EnumValueOptions$1, FieldOptions as FieldOptions$1, FileOptions, MessageOptions as MessageOptions$1, MethodOptions as MethodOptions$1, OneofOptions as OneofOptions$1, ServiceOptions as ServiceOptions$1 } from "../../../google/protobuf/descriptor_pb.js";
-import { file_google_protobuf_descriptor } from "../../../google/protobuf/descriptor_pb.js";
+import type { EnumOptions as EnumOptions$1, EnumValueOptions as EnumValueOptions$1, FieldOptions as FieldOptions$1, FileOptions, MessageOptions as MessageOptions$1, MethodOptions as MethodOptions$1, OneofOptions as OneofOptions$1, ServiceOptions as ServiceOptions$1 } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file mcp/options/v1/options.proto.
  */
 export const file_mcp_options_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("ChxtY3Avb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEg5tY3Aub3B0aW9ucy52MSJdCg5TZXJ2aWNlT3B0aW9ucxIRCgluYW1lc3BhY2UYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSIwoFaWNvbnMYAyADKAsyFC5tY3Aub3B0aW9ucy52MS5JY29uIqgCCg1NZXRob2RPcHRpb25zEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDgoGaGlkZGVuGAQgASgIEjQKC2Fubm90YXRpb25zGAogASgLMh8ubWNwLm9wdGlvbnMudjEuVG9vbEFubm90YXRpb25zEiMKBWljb25zGAsgAygLMhQubWNwLm9wdGlvbnMudjEuSWNvbhIzCglleGVjdXRpb24YDCABKAsyIC5tY3Aub3B0aW9ucy52MS5FeGVjdXRpb25PcHRpb25zEiwKBmFwcF91aRgNIAEoCzIcLm1jcC5vcHRpb25zLnYxLkFwcFVJT3B0aW9ucxIXCg9yZXF1aXJlZF9zY29wZXMYDiADKAkiOAoMQXBwVUlPcHRpb25zEhQKDHJlc291cmNlX3VyaRgBIAEoCRISCgp2aXNpYmlsaXR5GAIgAygJIsgECgxGaWVsZE9wdGlvbnMSEwoLZGVzY3JpcHRpb24YASABKAkSLgoIZXhhbXBsZXMYAyADKAsyHC5tY3Aub3B0aW9ucy52MS5FeGFtcGxlVmFsdWUSMwoNZGVmYXVsdF92YWx1ZRgEIAEoCzIcLm1jcC5vcHRpb25zLnYxLkV4YW1wbGVWYWx1ZRIPCgdwYXR0ZXJuGAogASgJEg4KBmZvcm1hdBgLIAEoCRIXCgptaW5fbGVuZ3RoGAwgASgNSACIAQESFwoKbWF4X2xlbmd0aBgNIAEoDUgBiAEBEhQKB21pbmltdW0YFCABKAFIAogBARIUCgdtYXhpbXVtGBUgASgBSAOIAQESHgoRZXhjbHVzaXZlX21pbmltdW0YFiABKAFIBIgBARIeChFleGNsdXNpdmVfbWF4aW11bRgXIAEoAUgFiAEBEhgKC211bHRpcGxlX29mGBggASgBSAaIAQESFgoJbWluX2l0ZW1zGB4gASgNSAeIAQESFgoJbWF4X2l0ZW1zGB8gASgNSAiIAQESFAoMdW5pcXVlX2l0ZW1zGCAgASgIEhEKCXJlYWRfb25seRgoIAEoCEINCgtfbWluX2xlbmd0aEINCgtfbWF4X2xlbmd0aEIKCghfbWluaW11bUIKCghfbWF4aW11bUIUChJfZXhjbHVzaXZlX21pbmltdW1CFAoSX2V4Y2x1c2l2ZV9tYXhpbXVtQg4KDF9tdWx0aXBsZV9vZkIMCgpfbWluX2l0ZW1zQgwKCl9tYXhfaXRlbXMi9wEKDEV4YW1wbGVWYWx1ZRIWCgxzdHJpbmdfdmFsdWUYASABKAlIABIWCgxudW1iZXJfdmFsdWUYAiABKAFIABIUCgpib29sX3ZhbHVlGAMgASgISAASNQoMb2JqZWN0X3ZhbHVlGAQgASgLMh0ubWNwLm9wdGlvbnMudjEuRXhhbXBsZU9iamVjdEgAEjMKC2FycmF5X3ZhbHVlGAUgASgLMhwubWNwLm9wdGlvbnMudjEuRXhhbXBsZUFycmF5SAASFAoKbnVsbF92YWx1ZRgGIAEoCEgAEhcKDWludGVnZXJfdmFsdWUYByABKANIAEIGCgRraW5kIqMBCg1FeGFtcGxlT2JqZWN0EkEKCnByb3BlcnRpZXMYASADKAsyLS5tY3Aub3B0aW9ucy52MS5FeGFtcGxlT2JqZWN0LlByb3BlcnRpZXNFbnRyeRpPCg9Qcm9wZXJ0aWVzRW50cnkSCwoDa2V5GAEgASgJEisKBXZhbHVlGAIgASgLMhwubWNwLm9wdGlvbnMudjEuRXhhbXBsZVZhbHVlOgI4ASI7CgxFeGFtcGxlQXJyYXkSKwoFaXRlbXMYASADKAsyHC5tY3Aub3B0aW9ucy52MS5FeGFtcGxlVmFsdWUitwEKD1Rvb2xBbm5vdGF0aW9ucxIWCg5yZWFkX29ubHlfaGludBgBIAEoCBIdChBkZXN0cnVjdGl2ZV9oaW50GAIgASgISACIAQESFwoPaWRlbXBvdGVudF9oaW50GAMgASgIEhwKD29wZW5fd29ybGRfaGludBgEIAEoCEgBiAEBEg0KBXRpdGxlGAUgASgJQhMKEV9kZXN0cnVjdGl2ZV9oaW50QhIKEF9vcGVuX3dvcmxkX2hpbnQiRAoESWNvbhILCgNzcmMYASABKAkSEQoJbWltZV90eXBlGAIgASgJEg0KBXNpemVzGAMgAygJEg0KBXRoZW1lGAQgASgJIkUKEEV4ZWN1dGlvbk9wdGlvbnMSMQoMdGFza19zdXBwb3J0GAEgASgOMhsubWNwLm9wdGlvbnMudjEuVGFza1N1cHBvcnQiNQoMT25lb2ZPcHRpb25zEhMKC2Rlc2NyaXB0aW9uGAEgASgJEhAKCHJlcXVpcmVkGAIgASgIImUKDk1lc3NhZ2VPcHRpb25zEg0KBXRpdGxlGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEi8KCGV4YW1wbGVzGAMgAygLMh0ubWNwLm9wdGlvbnMudjEuRXhhbXBsZU9iamVjdCIxCgtFbnVtT3B0aW9ucxINCgV0aXRsZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCSI3ChBFbnVtVmFsdWVPcHRpb25zEhMKC2Rlc2NyaXB0aW9uGAEgASgJEg4KBmhpZGRlbhgCIAEoCCJmCg1Qcm9tcHRPcHRpb25zEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSIwoFaWNvbnMYBCADKAsyFC5tY3Aub3B0aW9ucy52MS5JY29uIm0KE1Jlc291cmNlQW5ub3RhdGlvbnMSMgoIYXVkaWVuY2UYASADKA4yIC5tY3Aub3B0aW9ucy52MS5SZXNvdXJjZUF1ZGllbmNlEhUKCHByaW9yaXR5GAIgASgBSACIAQFCCwoJX3ByaW9yaXR5IqkCCg9SZXNvdXJjZU9wdGlvbnMSCwoDdXJpGAEgASgJEhQKDHVyaV90ZW1wbGF0ZRgCIAEoCRIMCgRuYW1lGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEhEKCW1pbWVfdHlwZRgFIAEoCRI4Cgthbm5vdGF0aW9ucxgGIAEoCzIjLm1jcC5vcHRpb25zLnYxLlJlc291cmNlQW5ub3RhdGlvbnMSIwoFaWNvbnMYByADKAsyFC5tY3Aub3B0aW9ucy52MS5JY29uEhUKDWNvbnRlbnRfZmllbGQYCCABKAkSEwoLc291cmNlX2ZpbGUYCSABKAkSMgoGYXBwX3VpGAogASgLMiIubWNwLm9wdGlvbnMudjEuQXBwUmVzb3VyY2VPcHRpb25zIoMBCgxTZXJ2ZXJDb25maWcSDAoEbmFtZRgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEigKBGFwcHMYAyABKAsyGi5tY3Aub3B0aW9ucy52MS5BcHBzQ29uZmlnEioKBW9hdXRoGAQgASgLMhsubWNwLm9wdGlvbnMudjEuT0F1dGhDb25maWciLgoKQXBwc0NvbmZpZxIUCgdlbmFibGVkGAEgASgISACIAQFCCgoIX2VuYWJsZWQimAEKC09BdXRoQ29uZmlnEhQKDHJlc291cmNlX3VybBgBIAEoCRIdChVhdXRob3JpemF0aW9uX3NlcnZlcnMYAiADKAkSDgoGc2NvcGVzGAMgAygJEg4KBmlzc3VlchgEIAEoCRIQCghqd2tzX3VyaRgFIAEoCRIQCghhdWRpZW5jZRgGIAEoCRIQCghtY3BfcGF0aBgHIAEoCSJ0Cg5BcHBSZXNvdXJjZUNTUBIXCg9jb25uZWN0X2RvbWFpbnMYASADKAkSGAoQcmVzb3VyY2VfZG9tYWlucxgCIAMoCRIVCg1mcmFtZV9kb21haW5zGAMgAygJEhgKEGJhc2VfdXJpX2RvbWFpbnMYBCADKAkiagoWQXBwUmVzb3VyY2VQZXJtaXNzaW9ucxIOCgZjYW1lcmEYASABKAgSEgoKbWljcm9waG9uZRgCIAEoCBITCgtnZW9sb2NhdGlvbhgDIAEoCBIXCg9jbGlwYm9hcmRfd3JpdGUYBCABKAgivgEKEkFwcFJlc291cmNlT3B0aW9ucxIrCgNjc3AYASABKAsyHi5tY3Aub3B0aW9ucy52MS5BcHBSZXNvdXJjZUNTUBI7CgtwZXJtaXNzaW9ucxgCIAEoCzImLm1jcC5vcHRpb25zLnYxLkFwcFJlc291cmNlUGVybWlzc2lvbnMSDgoGZG9tYWluGAMgASgJEhsKDnByZWZlcnNfYm9yZGVyGAQgASgISACIAQFCEQoPX3ByZWZlcnNfYm9yZGVyKloKC1Rhc2tTdXBwb3J0EhUKEVRBU0tfU1VQUE9SVF9OT05FEAASGQoVVEFTS19TVVBQT1JUX09QVElPTkFMEAESGQoVVEFTS19TVVBQT1JUX1JFUVVJUkVEEAIqawoQUmVzb3VyY2VBdWRpZW5jZRIaChZSRVNPVVJDRV9BVURJRU5DRV9OT05FEAASGgoWUkVTT1VSQ0VfQVVESUVOQ0VfVVNFUhABEh8KG1JFU09VUkNFX0FVRElFTkNFX0FTU0lTVEFOVBACOlsKB3NlcnZpY2USHy5nb29nbGUucHJvdG9idWYuU2VydmljZU9wdGlvbnMY+cYFIAEoCzIeLm1jcC5vcHRpb25zLnYxLlNlcnZpY2VPcHRpb25zUgdzZXJ2aWNlOlcKBm1ldGhvZBIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGPrGBSABKAsyHS5tY3Aub3B0aW9ucy52MS5NZXRob2RPcHRpb25zUgZtZXRob2Q6UwoFZmllbGQSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGPvGBSABKAsyHC5tY3Aub3B0aW9ucy52MS5GaWVsZE9wdGlvbnNSBWZpZWxkOlsKB21lc3NhZ2USHy5nb29nbGUucHJvdG9idWYuTWVzc2FnZU9wdGlvbnMY/MYFIAEoCzIeLm1jcC5vcHRpb25zLnYxLk1lc3NhZ2VPcHRpb25zUgdtZXNzYWdlOk8KBGVudW0SHC5nb29nbGUucHJvdG9idWYuRW51bU9wdGlvbnMY/cYFIAEoCzIbLm1jcC5vcHRpb25zLnYxLkVudW1PcHRpb25zUgRlbnVtOmQKCmVudW1fdmFsdWUSIS5nb29nbGUucHJvdG9idWYuRW51bVZhbHVlT3B0aW9ucxj+xgUgASgLMiAubWNwLm9wdGlvbnMudjEuRW51bVZhbHVlT3B0aW9uc1IJZW51bVZhbHVlOlMKBW9uZW9mEh0uZ29vZ2xlLnByb3RvYnVmLk9uZW9mT3B0aW9ucxj/xgUgASgLMhwubWNwLm9wdGlvbnMudjEuT25lb2ZPcHRpb25zUgVvbmVvZjpYCgZwcm9tcHQSHy5nb29nbGUucHJvdG9idWYuTWVzc2FnZU9wdGlvbnMYgMcFIAEoCzIdLm1jcC5vcHRpb25zLnYxLlByb21wdE9wdGlvbnNSBnByb21wdDpeCghyZXNvdXJjZRIfLmdvb2dsZS5wcm90b2J1Zi5NZXNzYWdlT3B0aW9ucxiBxwUgASgLMh8ubWNwLm9wdGlvbnMudjEuUmVzb3VyY2VPcHRpb25zUghyZXNvdXJjZTpUCgZzZXJ2ZXISHC5nb29nbGUucHJvdG9idWYuRmlsZU9wdGlvbnMYgscFIAEoCzIcLm1jcC5vcHRpb25zLnYxLlNlcnZlckNvbmZpZ1IGc2VydmVyQj9aPWdpdGh1Yi5jb20vZWFzeXAtdGVjaC9wcm90b2MtZ2VuLW1jcC9tY3Avb3B0aW9ucy92MTtvcHRpb25zdjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("ChxtY3Avb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEg5tY3Aub3B0aW9ucy52MSJdCg5TZXJ2aWNlT3B0aW9ucxIRCgluYW1lc3BhY2UYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSIwoFaWNvbnMYAyADKAsyFC5tY3Aub3B0aW9ucy52MS5JY29uIqgCCg1NZXRob2RPcHRpb25zEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDgoGaGlkZGVuGAQgASgIEjQKC2Fubm90YXRpb25zGAogASgLMh8ubWNwLm9wdGlvbnMudjEuVG9vbEFubm90YXRpb25zEiMKBWljb25zGAsgAygLMhQubWNwLm9wdGlvbnMudjEuSWNvbhIzCglleGVjdXRpb24YDCABKAsyIC5tY3Aub3B0aW9ucy52MS5FeGVjdXRpb25PcHRpb25zEiwKBmFwcF91aRgNIAEoCzIcLm1jcC5vcHRpb25zLnYxLkFwcFVJT3B0aW9ucxIXCg9yZXF1aXJlZF9zY29wZXMYDiADKAkiOAoMQXBwVUlPcHRpb25zEhQKDHJlc291cmNlX3VyaRgBIAEoCRISCgp2aXNpYmlsaXR5GAIgAygJIvkECgxGaWVsZE9wdGlvbnMSEwoLZGVzY3JpcHRpb24YASABKAkSLgoIZXhhbXBsZXMYAyADKAsyHC5tY3Aub3B0aW9ucy52MS5FeGFtcGxlVmFsdWUSMwoNZGVmYXVsdF92YWx1ZRgEIAEoCzIcLm1jcC5vcHRpb25zLnYxLkV4YW1wbGVWYWx1ZRIPCgdwYXR0ZXJuGAogASgJEg4KBmZvcm1hdBgLIAEoCRIXCgptaW5fbGVuZ3RoGAwgASgNSACIAQESFwoKbWF4X2xlbmd0aBgNIAEoDUgBiAEBEhQKB21pbmltdW0YFCABKAFIAogBARIUCgdtYXhpbXVtGBUgASgBSAOIAQESHgoRZXhjbHVzaXZlX21pbmltdW0YFiABKAFIBIgBARIeChFleGNsdXNpdmVfbWF4aW11bRgXIAEoAUgFiAEBEhgKC211bHRpcGxlX29mGBggASgBSAaIAQESFgoJbWluX2l0ZW1zGB4gASgNSAeIAQESFgoJbWF4X2l0ZW1zGB8gASgNSAiIAQESFAoMdW5pcXVlX2l0ZW1zGCAgASgIEhEKCXJlYWRfb25seRgoIAEoCBIvCgdjb250ZW50GDIgASgLMh4ubWNwLm9wdGlvbnMudjEuQ29udGVudE9wdGlvbnNCDQoLX21pbl9sZW5ndGhCDQoLX21heF9sZW5ndGhCCgoIX21pbmltdW1CCgoIX21heGltdW1CFAoSX2V4Y2x1c2l2ZV9taW5pbXVtQhQKEl9leGNsdXNpdmVfbWF4aW11bUIOCgxfbXVsdGlwbGVfb2ZCDAoKX21pbl9pdGVtc0IMCgpfbWF4X2l0ZW1zImcKDkNvbnRlbnRPcHRpb25zEikKBGtpbmQYASABKA4yGy5tY3Aub3B0aW9ucy52MS5Db250ZW50S2luZBIRCgltaW1lX3R5cGUYAiABKAkSFwoPbWltZV90eXBlX2ZpZWxkGAMgASgJIvcBCgxFeGFtcGxlVmFsdWUSFgoMc3RyaW5nX3ZhbHVlGAEgASgJSAASFgoMbnVtYmVyX3ZhbHVlGAIgASgBSAASFAoKYm9vbF92YWx1ZRgDIAEoCEgAEjUKDG9iamVjdF92YWx1ZRgEIAEoCzIdLm1jcC5vcHRpb25zLnYxLkV4YW1wbGVPYmplY3RIABIzCgthcnJheV92YWx1ZRgFIAEoCzIcLm1jcC5vcHRpb25zLnYxLkV4YW1wbGVBcnJheUgAEhQKCm51bGxfdmFsdWUYBiABKAhIABIXCg1pbnRlZ2VyX3ZhbHVlGAcgASgDSABCBgoEa2luZCKjAQoNRXhhbXBsZU9iamVjdBJBCgpwcm9wZXJ0aWVzGAEgAygLMi0ubWNwLm9wdGlvbnMudjEuRXhhbXBsZU9iamVjdC5Qcm9wZXJ0aWVzRW50cnkaTwoPUHJvcGVydGllc0VudHJ5EgsKA2tleRgBIAEoCRIrCgV2YWx1ZRgCIAEoCzIcLm1jcC5vcHRpb25zLnYxLkV4YW1wbGVWYWx1ZToCOAEiOwoMRXhhbXBsZUFycmF5EisKBWl0ZW1zGAEgAygLMhwubWNwLm9wdGlvbnMudjEuRXhhbXBsZVZhbHVlIrcBCg9Ub29sQW5ub3RhdGlvbnMSFgoOcmVhZF9vbmx5X2hpbnQYASABKAgSHQoQZGVzdHJ1Y3RpdmVfaGludBgCIAEoCEgAiAEBEhcKD2lkZW1wb3RlbnRfaGludBgDIAEoCBIcCg9vcGVuX3dvcmxkX2hpbnQYBCABKAhIAYgBARINCgV0aXRsZRgFIAEoCUITChFfZGVzdHJ1Y3RpdmVfaGludEISChBfb3Blbl93b3JsZF9oaW50IkQKBEljb24SCwoDc3JjGAEgASgJEhEKCW1pbWVfdHlwZRgCIAEoCRINCgVzaXplcxgDIAMoCRINCgV0aGVtZRgEIAEoCSJFChBFeGVjdXRpb25PcHRpb25zEjEKDHRhc2tfc3VwcG9ydBgBIAEoDjIbLm1jcC5vcHRpb25zLnYxLlRhc2tTdXBwb3J0IjUKDE9uZW9mT3B0aW9ucxITCgtkZXNjcmlwdGlvbhgBIAEoCRIQCghyZXF1aXJlZBgCIAEoCCJlCg5NZXNzYWdlT3B0aW9ucxINCgV0aXRsZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIvCghleGFtcGxlcxgDIAMoCzIdLm1jcC5vcHRpb25zLnYxLkV4YW1wbGVPYmplY3QiMQoLRW51bU9wdGlvbnMSDQoFdGl0bGUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkiNwoQRW51bVZhbHVlT3B0aW9ucxITCgtkZXNjcmlwdGlvbhgBIAEoCRIOCgZoaWRkZW4YAiABKAgiZgoNUHJvbXB0T3B0aW9ucxIMCgRuYW1lGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEiMKBWljb25zGAQgAygLMhQubWNwLm9wdGlvbnMudjEuSWNvbiJtChNSZXNvdXJjZUFubm90YXRpb25zEjIKCGF1ZGllbmNlGAEgAygOMiAubWNwLm9wdGlvbnMudjEuUmVzb3VyY2VBdWRpZW5jZRIVCghwcmlvcml0eRgCIAEoAUgAiAEBQgsKCV9wcmlvcml0eSKpAgoPUmVzb3VyY2VPcHRpb25zEgsKA3VyaRgBIAEoCRIUCgx1cmlfdGVtcGxhdGUYAiABKAkSDAoEbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIRCgltaW1lX3R5cGUYBSABKAkSOAoLYW5ub3RhdGlvbnMYBiABKAsyIy5tY3Aub3B0aW9ucy52MS5SZXNvdXJjZUFubm90YXRpb25zEiMKBWljb25zGAcgAygLMhQubWNwLm9wdGlvbnMudjEuSWNvbhIVCg1jb250ZW50X2ZpZWxkGAggASgJEhMKC3NvdXJjZV9maWxlGAkgASgJEjIKBmFwcF91aRgKIAEoCzIiLm1jcC5vcHRpb25zLnYxLkFwcFJlc291cmNlT3B0aW9ucyLDAQoMU2VydmVyQ29uZmlnEgwKBG5hbWUYASABKAkSDwoHdmVyc2lvbhgCIAEoCRIoCgRhcHBzGAMgASgLMhoubWNwLm9wdGlvbnMudjEuQXBwc0NvbmZpZxIqCgVvYXV0aBgEIAEoCzIbLm1jcC5vcHRpb25zLnYxLk9BdXRoQ29uZmlnEg0KBXRpdGxlGAUgASgJEhQKDGluc3RydWN0aW9ucxgGIAEoCRIZChFpbnN0cnVjdGlvbnNfZmlsZRgHIAEoCSIuCgpBcHBzQ29uZmlnEhQKB2VuYWJsZWQYASABKAhIAIgBAUIKCghfZW5hYmxlZCKYAQoLT0F1dGhDb25maWcSFAoMcmVzb3VyY2VfdXJsGAEgASgJEh0KFWF1dGhvcml6YXRpb25fc2VydmVycxgCIAMoCRIOCgZzY29wZXMYAyADKAkSDgoGaXNzdWVyGAQgASgJEhAKCGp3a3NfdXJpGAUgASgJEhAKCGF1ZGllbmNlGAYgASgJEhAKCG1jcF9wYXRoGAcgASgJInQKDkFwcFJlc291cmNlQ1NQEhcKD2Nvbm5lY3RfZG9tYWlucxgBIAMoCRIYChByZXNvdXJjZV9kb21haW5zGAIgAygJEhUKDWZyYW1lX2RvbWFpbnMYAyADKAkSGAoQYmFzZV91cmlfZG9tYWlucxgEIAMoCSJqChZBcHBSZXNvdXJjZVBlcm1pc3Npb25zEg4KBmNhbWVyYRgBIAEoCBISCgptaWNyb3Bob25lGAIgASgIEhMKC2dlb2xvY2F0aW9uGAMgASgIEhcKD2NsaXBib2FyZF93cml0ZRgEIAEoCCK+AQoSQXBwUmVzb3VyY2VPcHRpb25zEisKA2NzcBgBIAEoCzIeLm1jcC5vcHRpb25zLnYxLkFwcFJlc291cmNlQ1NQEjsKC3Blcm1pc3Npb25zGAIgASgLMiYubWNwLm9wdGlvbnMudjEuQXBwUmVzb3VyY2VQZXJtaXNzaW9ucxIOCgZkb21haW4YAyABKAkSGwoOcHJlZmVyc19ib3JkZXIYBCABKAhIAIgBAUIRCg9fcHJlZmVyc19ib3JkZXIqVAoLQ29udGVudEtpbmQSFQoRQ09OVEVOVF9LSU5EX05PTkUQABIWChJDT05URU5UX0tJTkRfSU1BR0UQARIWChJDT05URU5UX0tJTkRfQVVESU8QAipaCgtUYXNrU3VwcG9ydBIVChFUQVNLX1NVUFBPUlRfTk9ORRAAEhkKFVRBU0tfU1VQUE9SVF9PUFRJT05BTBABEhkKFVRBU0tfU1VQUE9SVF9SRVFVSVJFRBACKmsKEFJlc291cmNlQXVkaWVuY2USGgoWUkVTT1VSQ0VfQVVESUVOQ0VfTk9ORRAAEhoKFlJFU09VUkNFX0FVRElFTkNFX1VTRVIQARIfChtSRVNPVVJDRV9BVURJRU5DRV9BU1NJU1RBTlQQAjpbCgdzZXJ2aWNlEh8uZ29vZ2xlLnByb3RvYnVmLlNlcnZpY2VPcHRpb25zGPnGBSABKAsyHi5tY3Aub3B0aW9ucy52MS5TZXJ2aWNlT3B0aW9uc1IHc2VydmljZTpXCgZtZXRob2QSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxj6xgUgASgLMh0ubWNwLm9wdGlvbnMudjEuTWV0aG9kT3B0aW9uc1IGbWV0aG9kOlMKBWZpZWxkEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxj7xgUgASgLMhwubWNwLm9wdGlvbnMudjEuRmllbGRPcHRpb25zUgVmaWVsZDpbCgdtZXNzYWdlEh8uZ29vZ2xlLnByb3RvYnVmLk1lc3NhZ2VPcHRpb25zGPzGBSABKAsyHi5tY3Aub3B0aW9ucy52MS5NZXNzYWdlT3B0aW9uc1IHbWVzc2FnZTpPCgRlbnVtEhwuZ29vZ2xlLnByb3RvYnVmLkVudW1PcHRpb25zGP3GBSABKAsyGy5tY3Aub3B0aW9ucy52MS5FbnVtT3B0aW9uc1IEZW51bTpkCgplbnVtX3ZhbHVlEiEuZ29vZ2xlLnByb3RvYnVmLkVudW1WYWx1ZU9wdGlvbnMY/sYFIAEoCzIgLm1jcC5vcHRpb25zLnYxLkVudW1WYWx1ZU9wdGlvbnNSCWVudW1WYWx1ZTpTCgVvbmVvZhIdLmdvb2dsZS5wcm90b2J1Zi5PbmVvZk9wdGlvbnMY/8YFIAEoCzIcLm1jcC5vcHRpb25zLnYxLk9uZW9mT3B0aW9uc1IFb25lb2Y6WAoGcHJvbXB0Eh8uZ29vZ2xlLnByb3RvYnVmLk1lc3NhZ2VPcHRpb25zGIDHBSABKAsyHS5tY3Aub3B0aW9ucy52MS5Qcm9tcHRPcHRpb25zUgZwcm9tcHQ6XgoIcmVzb3VyY2USHy5nb29nbGUucHJvdG9idWYuTWVzc2FnZU9wdGlvbnMYgccFIAEoCzIfLm1jcC5vcHRpb25zLnYxLlJlc291cmNlT3B0aW9uc1IIcmVzb3VyY2U6VAoGc2VydmVyEhwuZ29vZ2xlLnByb3RvYnVmLkZpbGVPcHRpb25zGILHBSABKAsyHC5tY3Aub3B0aW9ucy52MS5TZXJ2ZXJDb25maWdSBnNlcnZlckI/Wj1naXRodWIuY29tL2Vhc3lwLXRlY2gvcHJvdG9jLWdlbi1tY3AvbWNwL29wdGlvbnMvdjE7b3B0aW9uc3YxYgZwcm90bzM", [file_google_protobuf_descriptor]);
 
 /**
  * ServiceOptions defines MCP metadata attached to a protobuf service via
@@ -101,9 +102,10 @@ export const ServiceOptionsSchema: GenMessage<ServiceOptions> = /*@__PURE__*/
  * `option deprecated = true;` on the method. The generator will propagate
  * this to `"deprecated": true` in the tool's JSON Schema.
  *
- * Method-level examples have been replaced by field-level `example` and
- * `examples` annotations in FieldOptions. The generator assembles a
- * composite JSON example by walking the request message's fields.
+ * Method-level examples have been replaced by the field-level `examples`
+ * annotation in FieldOptions and `Example:` / `Examples:` comments. The
+ * generator assembles a composite JSON example by walking the request
+ * message's fields.
  *
  * @generated from message mcp.options.v1.MethodOptions
  */
@@ -219,7 +221,12 @@ export type MethodOptions = Message<"mcp.options.v1.MethodOptions"> & {
   appUi?: AppUIOptions | undefined;
 
   /**
-   * required_scopes are verified by the generated MCP tool handler.
+   * required_scopes lists the OAuth scopes a caller needs for this tool, on
+   * top of the file-level `oauth.scopes`. The generated Streamable HTTP
+   * handler of every target answers HTTP 403 `insufficient_scope` before
+   * dispatch when the bearer token lacks one, and the generated tool also
+   * denies the call when no token carries the scopes (for example over
+   * stdio). See the file-level `server` option.
    *
    * @generated from field: repeated string required_scopes = 14;
    */
@@ -240,8 +247,9 @@ export const MethodOptionsSchema: GenMessage<MethodOptions> = /*@__PURE__*/
  */
 export type AppUIOptions = Message<"mcp.options.v1.AppUIOptions"> & {
   /**
-   * The URI must use the ui:// scheme and be registered as an HTML app
-   * resource by the server (see mcpruntime.RegisterAppResource).
+   * The URI must use the ui:// scheme and be served by the same server as an
+   * MCP Apps HTML resource, typically a `resource` message with
+   * `mime_type: "text/html;profile=mcp-app"`.
    *
    * @generated from field: string resource_uri = 1;
    */
@@ -459,6 +467,22 @@ export type FieldOptions = Message<"mcp.options.v1.FieldOptions"> & {
    * @generated from field: bool read_only = 40;
    */
   readOnly: boolean;
+
+  /**
+   * content marks a top-level tool response bytes or repeated bytes field
+   * as MCP media content (ImageContent or AudioContent) instead of a base64
+   * string inside ProtoJSON. Annotated fields are excluded from outputSchema,
+   * structuredContent, and the JSON text content block.
+   *
+   * Example:
+   *   bytes image = 3 [(mcp.options.v1.field).content = {
+   *     kind: CONTENT_KIND_IMAGE
+   *     mime_type_field: "mime_type"
+   *   }];
+   *
+   * @generated from field: mcp.options.v1.ContentOptions content = 50;
+   */
+  content?: ContentOptions | undefined;
 };
 
 /**
@@ -467,6 +491,47 @@ export type FieldOptions = Message<"mcp.options.v1.FieldOptions"> & {
  */
 export const FieldOptionsSchema: GenMessage<FieldOptions> = /*@__PURE__*/
   messageDesc(file_mcp_options_v1_options, 3);
+
+/**
+ * ContentOptions marks a top-level tool response bytes or repeated bytes field
+ * to be returned as MCP media content blocks instead of base64 inside ProtoJSON.
+ *
+ * Exactly one of `mime_type` or `mime_type_field` must be set.
+ *
+ * @generated from message mcp.options.v1.ContentOptions
+ */
+export type ContentOptions = Message<"mcp.options.v1.ContentOptions"> & {
+  /**
+   * Media block kind (CONTENT_KIND_IMAGE or CONTENT_KIND_AUDIO).
+   *
+   * @generated from field: mcp.options.v1.ContentKind kind = 1;
+   */
+  kind: ContentKind;
+
+  /**
+   * Static MIME type (for example, "image/jpeg" or "audio/wav").
+   * Mutually exclusive with mime_type_field.
+   *
+   * @generated from field: string mime_type = 2;
+   */
+  mimeType: string;
+
+  /**
+   * Protobuf field name (not JSON name) of a singular string field on the same
+   * response message providing the MIME type at runtime.
+   * Mutually exclusive with mime_type.
+   *
+   * @generated from field: string mime_type_field = 3;
+   */
+  mimeTypeField: string;
+};
+
+/**
+ * Describes the message mcp.options.v1.ContentOptions.
+ * Use `create(ContentOptionsSchema)` to create a new message.
+ */
+export const ContentOptionsSchema: GenMessage<ContentOptions> = /*@__PURE__*/
+  messageDesc(file_mcp_options_v1_options, 4);
 
 /**
  * ExampleValue represents a typed JSON value for examples and defaults
@@ -554,7 +619,7 @@ export type ExampleValue = Message<"mcp.options.v1.ExampleValue"> & {
  * Use `create(ExampleValueSchema)` to create a new message.
  */
 export const ExampleValueSchema: GenMessage<ExampleValue> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 4);
+  messageDesc(file_mcp_options_v1_options, 5);
 
 /**
  * ExampleObject represents a JSON object structure for examples.
@@ -584,7 +649,7 @@ export type ExampleObject = Message<"mcp.options.v1.ExampleObject"> & {
  * Use `create(ExampleObjectSchema)` to create a new message.
  */
 export const ExampleObjectSchema: GenMessage<ExampleObject> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 5);
+  messageDesc(file_mcp_options_v1_options, 6);
 
 /**
  * ExampleArray represents a JSON array structure for examples.
@@ -614,7 +679,7 @@ export type ExampleArray = Message<"mcp.options.v1.ExampleArray"> & {
  * Use `create(ExampleArraySchema)` to create a new message.
  */
 export const ExampleArraySchema: GenMessage<ExampleArray> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 6);
+  messageDesc(file_mcp_options_v1_options, 7);
 
 /**
  * ToolAnnotations provides optional behavioral hints for a generated MCP tool.
@@ -697,7 +762,7 @@ export type ToolAnnotations = Message<"mcp.options.v1.ToolAnnotations"> & {
  * Use `create(ToolAnnotationsSchema)` to create a new message.
  */
 export const ToolAnnotationsSchema: GenMessage<ToolAnnotations> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 7);
+  messageDesc(file_mcp_options_v1_options, 8);
 
 /**
  * Icon represents a visual identifier for an MCP entity (tool, service),
@@ -754,7 +819,7 @@ export type Icon = Message<"mcp.options.v1.Icon"> & {
  * Use `create(IconSchema)` to create a new message.
  */
 export const IconSchema: GenMessage<Icon> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 8);
+  messageDesc(file_mcp_options_v1_options, 9);
 
 /**
  * ExecutionOptions describes execution-related properties for a generated
@@ -769,7 +834,7 @@ export type ExecutionOptions = Message<"mcp.options.v1.ExecutionOptions"> & {
    * task_support indicates whether this tool supports task-augmented execution.
    * See: MCP spec 2025-11-25, Tool-Level Negotiation.
    *
-   * Default: TASK_SUPPORT_FORBIDDEN.
+   * Default: TASK_SUPPORT_NONE (MCP "forbidden").
    *
    * @generated from field: mcp.options.v1.TaskSupport task_support = 1;
    */
@@ -781,7 +846,7 @@ export type ExecutionOptions = Message<"mcp.options.v1.ExecutionOptions"> & {
  * Use `create(ExecutionOptionsSchema)` to create a new message.
  */
 export const ExecutionOptionsSchema: GenMessage<ExecutionOptions> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 9);
+  messageDesc(file_mcp_options_v1_options, 10);
 
 /**
  * OneofOptions defines MCP metadata attached to a protobuf oneof group via
@@ -828,7 +893,7 @@ export type OneofOptions = Message<"mcp.options.v1.OneofOptions"> & {
  * Use `create(OneofOptionsSchema)` to create a new message.
  */
 export const OneofOptionsSchema: GenMessage<OneofOptions> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 10);
+  messageDesc(file_mcp_options_v1_options, 11);
 
 /**
  * MessageOptions defines MCP metadata attached to a protobuf message via
@@ -890,7 +955,7 @@ export type MessageOptions = Message<"mcp.options.v1.MessageOptions"> & {
  * Use `create(MessageOptionsSchema)` to create a new message.
  */
 export const MessageOptionsSchema: GenMessage<MessageOptions> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 11);
+  messageDesc(file_mcp_options_v1_options, 12);
 
 /**
  * EnumOptions defines MCP metadata attached to a protobuf enum via
@@ -936,7 +1001,7 @@ export type EnumOptions = Message<"mcp.options.v1.EnumOptions"> & {
  * Use `create(EnumOptionsSchema)` to create a new message.
  */
 export const EnumOptionsSchema: GenMessage<EnumOptions> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 12);
+  messageDesc(file_mcp_options_v1_options, 13);
 
 /**
  * EnumValueOptions defines MCP metadata attached to an individual protobuf
@@ -998,7 +1063,7 @@ export type EnumValueOptions = Message<"mcp.options.v1.EnumValueOptions"> & {
  * Use `create(EnumValueOptionsSchema)` to create a new message.
  */
 export const EnumValueOptionsSchema: GenMessage<EnumValueOptions> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 13);
+  messageDesc(file_mcp_options_v1_options, 14);
 
 /**
  * PromptOptions marks a proto message as an MCP Prompt.
@@ -1059,7 +1124,7 @@ export type PromptOptions = Message<"mcp.options.v1.PromptOptions"> & {
  * Use `create(PromptOptionsSchema)` to create a new message.
  */
 export const PromptOptionsSchema: GenMessage<PromptOptions> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 14);
+  messageDesc(file_mcp_options_v1_options, 15);
 
 /**
  * ResourceAnnotations carries MCP-level metadata for a resource.
@@ -1089,18 +1154,18 @@ export type ResourceAnnotations = Message<"mcp.options.v1.ResourceAnnotations"> 
  * Use `create(ResourceAnnotationsSchema)` to create a new message.
  */
 export const ResourceAnnotationsSchema: GenMessage<ResourceAnnotations> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 15);
+  messageDesc(file_mcp_options_v1_options, 16);
 
 /**
  * ResourceOptions defines MCP resource metadata attached to a proto message.
  *
  * Exactly one of `uri` or `uri_template` must be set:
- *   - `uri`:          static resource, registered via server.AddResource().
- *   - `uri_template`: parameterised resource (RFC 6570 simple-string),
- *                     registered via server.AddResourceTemplate().
+ *   - `uri`:          static resource.
+ *   - `uri_template`: parameterised resource (RFC 6570 simple-string).
  *
  * Message fields describe the output schema — they are serialised via
- * ProtoJSON when a client reads the resource.
+ * ProtoJSON when a client reads the resource, unless `content_field` or
+ * `source_file` selects a raw body.
  *
  * Usage:
  *
@@ -1193,10 +1258,12 @@ export type ResourceOptions = Message<"mcp.options.v1.ResourceOptions"> & {
   contentField: string;
 
   /**
-   * source_file embeds a compiled static file from the generated Go package.
-   * The path is relative to the directory containing the generated *.mcp.go,
-   * and must not contain parent traversal. Static resources only.
-   * Mutually exclusive with content_field; no handler method is required.
+   * source_file marks a static file as the raw resource body. Static
+   * resources only; mutually exclusive with content_field. Go embeds the file
+   * with go:embed (the path is relative to the directory containing the
+   * generated *.mcp.go and must not contain parent traversal), so no handler
+   * method is required. The other targets generate a handler method whose
+   * implementation returns the file body.
    *
    * @generated from field: string source_file = 9;
    */
@@ -1215,17 +1282,19 @@ export type ResourceOptions = Message<"mcp.options.v1.ResourceOptions"> & {
  * Use `create(ResourceOptionsSchema)` to create a new message.
  */
 export const ResourceOptionsSchema: GenMessage<ResourceOptions> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 16);
+  messageDesc(file_mcp_options_v1_options, 17);
 
 /**
  * ServerConfig is attached to a protobuf file and controls the generated
- * Go server constructor and Streamable HTTP resource-server configuration.
+ * file-scoped server factory of every target and its Streamable HTTP
+ * (OAuth protected-resource) configuration.
  *
  * @generated from message mcp.options.v1.ServerConfig
  */
 export type ServerConfig = Message<"mcp.options.v1.ServerConfig"> & {
   /**
    * Server implementation name used during MCP initialization.
+   * Default: the proto file basename.
    *
    * @generated from field: string name = 1;
    */
@@ -1233,6 +1302,7 @@ export type ServerConfig = Message<"mcp.options.v1.ServerConfig"> & {
 
   /**
    * Server software version used during MCP initialization.
+   * Default: "v0.0.1".
    *
    * @generated from field: string version = 2;
    */
@@ -1251,6 +1321,30 @@ export type ServerConfig = Message<"mcp.options.v1.ServerConfig"> & {
    * @generated from field: mcp.options.v1.OAuthConfig oauth = 4;
    */
   oauth?: OAuthConfig | undefined;
+
+  /**
+   * Human-readable server title reported in Implementation.title during MCP initialization.
+   *
+   * @generated from field: string title = 5;
+   */
+  title: string;
+
+  /**
+   * Optional server usage instructions returned during MCP initialization.
+   * Mutually exclusive with instructions_file.
+   *
+   * @generated from field: string instructions = 6;
+   */
+  instructions: string;
+
+  /**
+   * Relative path to a UTF-8 file embedded as server instructions.
+   * Mutually exclusive with instructions; follows the same path rules as ResourceOptions.source_file.
+   * Go embeds the file with go:embed; other targets receive its contents via <File>MCPHandlers.
+   *
+   * @generated from field: string instructions_file = 7;
+   */
+  instructionsFile: string;
 };
 
 /**
@@ -1258,7 +1352,7 @@ export type ServerConfig = Message<"mcp.options.v1.ServerConfig"> & {
  * Use `create(ServerConfigSchema)` to create a new message.
  */
 export const ServerConfigSchema: GenMessage<ServerConfig> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 17);
+  messageDesc(file_mcp_options_v1_options, 18);
 
 /**
  * AppsConfig configures the standard MCP Apps capability.
@@ -1281,7 +1375,7 @@ export type AppsConfig = Message<"mcp.options.v1.AppsConfig"> & {
  * Use `create(AppsConfigSchema)` to create a new message.
  */
 export const AppsConfigSchema: GenMessage<AppsConfig> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 18);
+  messageDesc(file_mcp_options_v1_options, 19);
 
 /**
  * OAuthConfig is public server policy, not user credentials. An external
@@ -1335,6 +1429,7 @@ export type OAuthConfig = Message<"mcp.options.v1.OAuthConfig"> & {
 
   /**
    * Route under which the MCP Streamable HTTP endpoint is exposed.
+   * Default: "/mcp". "/" and paths under "/.well-known/" are rejected.
    *
    * @generated from field: string mcp_path = 7;
    */
@@ -1346,7 +1441,7 @@ export type OAuthConfig = Message<"mcp.options.v1.OAuthConfig"> & {
  * Use `create(OAuthConfigSchema)` to create a new message.
  */
 export const OAuthConfigSchema: GenMessage<OAuthConfig> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 19);
+  messageDesc(file_mcp_options_v1_options, 20);
 
 /**
  * AppResourceCSP declares the origins allowed by the MCP Apps sandbox.
@@ -1388,7 +1483,7 @@ export type AppResourceCSP = Message<"mcp.options.v1.AppResourceCSP"> & {
  * Use `create(AppResourceCSPSchema)` to create a new message.
  */
 export const AppResourceCSPSchema: GenMessage<AppResourceCSP> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 20);
+  messageDesc(file_mcp_options_v1_options, 21);
 
 /**
  * AppResourcePermissions declares optional browser capabilities for a UI resource.
@@ -1430,7 +1525,7 @@ export type AppResourcePermissions = Message<"mcp.options.v1.AppResourcePermissi
  * Use `create(AppResourcePermissionsSchema)` to create a new message.
  */
 export const AppResourcePermissionsSchema: GenMessage<AppResourcePermissions> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 21);
+  messageDesc(file_mcp_options_v1_options, 22);
 
 /**
  * AppResourceOptions is the MCP Apps resource-level _meta.ui configuration.
@@ -1472,7 +1567,41 @@ export type AppResourceOptions = Message<"mcp.options.v1.AppResourceOptions"> & 
  * Use `create(AppResourceOptionsSchema)` to create a new message.
  */
 export const AppResourceOptionsSchema: GenMessage<AppResourceOptions> = /*@__PURE__*/
-  messageDesc(file_mcp_options_v1_options, 22);
+  messageDesc(file_mcp_options_v1_options, 23);
+
+/**
+ * ContentKind selects the MCP media content block emitted for a bytes field.
+ *
+ * @generated from enum mcp.options.v1.ContentKind
+ */
+export enum ContentKind {
+  /**
+   * Unspecified content kind; rejected when ContentOptions is set.
+   *
+   * @generated from enum value: CONTENT_KIND_NONE = 0;
+   */
+  NONE = 0,
+
+  /**
+   * Emits an MCP ImageContent block with base64-encoded image bytes.
+   *
+   * @generated from enum value: CONTENT_KIND_IMAGE = 1;
+   */
+  IMAGE = 1,
+
+  /**
+   * Emits an MCP AudioContent block with base64-encoded audio bytes.
+   *
+   * @generated from enum value: CONTENT_KIND_AUDIO = 2;
+   */
+  AUDIO = 2,
+}
+
+/**
+ * Describes the enum mcp.options.v1.ContentKind.
+ */
+export const ContentKindSchema: GenEnum<ContentKind> = /*@__PURE__*/
+  enumDesc(file_mcp_options_v1_options, 0);
 
 /**
  * TaskSupport enumerates the supported modes for task-augmented tool execution.
@@ -1500,7 +1629,11 @@ export enum TaskSupport {
 
   /**
    * TASK_SUPPORT_REQUIRED means clients must invoke this tool as a task.
-   * The server will return a -32601 error for non-task invocations.
+   * lang=go and lang=swift reject it at generation time, because their
+   * official MCP SDKs do not implement the Tasks lifecycle. Python,
+   * TypeScript, Java and Kotlin advertise `execution.taskSupport: "required"`
+   * in tools/list; the generated code does not implement the task lifecycle
+   * itself, so the handling of a non-task call is left to the language SDK.
    *
    * @generated from enum value: TASK_SUPPORT_REQUIRED = 2;
    */
@@ -1511,21 +1644,9 @@ export enum TaskSupport {
  * Describes the enum mcp.options.v1.TaskSupport.
  */
 export const TaskSupportSchema: GenEnum<TaskSupport> = /*@__PURE__*/
-  enumDesc(file_mcp_options_v1_options, 0);
+  enumDesc(file_mcp_options_v1_options, 1);
 
 /**
- * Extend google.protobuf.MessageOptions to attach MCP prompt metadata.
- *
- * Usage in a user proto file:
- *
- *   message CodeReview {
- *     option (mcp.options.v1.prompt) = {
- *       name: "code_review"
- *       description: "Analyze code quality and suggest improvements"
- *     };
- *     string code = 1;
- *     optional string focus_area = 2;
- *   }
  * ResourceAudience identifies the intended consumer of an MCP resource.
  *
  * @generated from enum mcp.options.v1.ResourceAudience
@@ -1557,7 +1678,7 @@ export enum ResourceAudience {
  * Describes the enum mcp.options.v1.ResourceAudience.
  */
 export const ResourceAudienceSchema: GenEnum<ResourceAudience> = /*@__PURE__*/
-  enumDesc(file_mcp_options_v1_options, 1);
+  enumDesc(file_mcp_options_v1_options, 2);
 
 /**
  * service stores MCP metadata for a protobuf service.
@@ -1636,6 +1757,8 @@ export const resource: GenExtension<MessageOptions$1, ResourceOptions> = /*@__PU
   extDesc(file_mcp_options_v1_options, 8);
 
 /**
+ * server stores the MCP server configuration of a protobuf file.
+ *
  * @generated from extension: mcp.options.v1.ServerConfig server = 91010;
  */
 export const server: GenExtension<FileOptions, ServerConfig> = /*@__PURE__*/

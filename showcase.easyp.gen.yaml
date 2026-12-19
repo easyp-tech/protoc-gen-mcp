@@ -1,0 +1,22 @@
+# Generate the runnable protobuf-first examples from the local repository source.
+# Unlike standalone examples, this config does not resolve options.proto through
+# a pinned external module.
+version: v1
+inputs:
+  paths:
+    - examples/11_protobuf_first_mcp/proto
+    - examples/13_media_mcp/proto
+plugins:
+  - name: go
+    out: .
+    opts:
+      paths:
+        - source_relative
+  - command:
+      - go
+      - run
+      - ./cmd/protoc-gen-mcp
+    out: .
+    opts:
+      paths:
+        - source_relative

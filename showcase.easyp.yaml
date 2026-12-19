@@ -1,0 +1,20 @@
+# Lint policy for the runnable protobuf-first examples generated from local
+# repository source. Unlike standalone examples, this uses local mcp/options/v1.
+version: v1
+linters:
+  default: NONE
+  enable:
+    - UNARY_RPC
+    - FIELD_LOWER_SNAKE_CASE
+    - MESSAGE_PASCAL_CASE
+    - RPC_PASCAL_CASE
+    - SERVICE_SUFFIX
+    - COMMENT_FIELD
+    - COMMENT_MESSAGE
+    - COMMENT_RPC
+    - COMMENT_SERVICE
+  allow_comment_ignores: false
+  settings:
+    SERVICE_SUFFIX:
+      suffix: API
+breaking: {}

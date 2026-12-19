@@ -752,20 +752,19 @@ func TestGenerate_PythonUnsupportedRuntimeBetterprotoFails(t *testing.T) {
 	root := repoRoot(t)
 
 	output, err := runEasypGenerateExpectFailure(t, root, strings.Join([]string{
-		"generate:",
-		"  inputs:",
-		"    - directory:",
-		"        path: internal/testproto",
-		"        root: \".\"",
-		"  plugins:",
-		"    - command: [\"go\", \"run\", \"./cmd/protoc-gen-mcp\"]",
-		"      out: .",
-		"      opts:",
-		"        paths: source_relative",
-		"        lang: python",
-		"        python_runtime: betterproto",
+		"version: v1",
+		"inputs:",
+		"  paths:",
+		"    - internal/testproto",
+		"plugins:",
+		"  - command: [\"go\", \"run\", \"./cmd/protoc-gen-mcp\"]",
+		"    out: .",
+		"    opts:",
+		"      paths: source_relative",
+		"      lang: python",
+		"      python_runtime: betterproto",
 		"",
-	}, "\n"), "internal/testproto")
+	}, "\n"))
 	if err == nil {
 		t.Fatal("easyp generate unexpectedly succeeded")
 	}
@@ -779,20 +778,19 @@ func TestGenerate_PythonUnsupportedRuntimeGrpclibFails(t *testing.T) {
 	root := repoRoot(t)
 
 	output, err := runEasypGenerateExpectFailure(t, root, strings.Join([]string{
-		"generate:",
-		"  inputs:",
-		"    - directory:",
-		"        path: internal/testproto",
-		"        root: \".\"",
-		"  plugins:",
-		"    - command: [\"go\", \"run\", \"./cmd/protoc-gen-mcp\"]",
-		"      out: .",
-		"      opts:",
-		"        paths: source_relative",
-		"        lang: python",
-		"        python_runtime: grpclib",
+		"version: v1",
+		"inputs:",
+		"  paths:",
+		"    - internal/testproto",
+		"plugins:",
+		"  - command: [\"go\", \"run\", \"./cmd/protoc-gen-mcp\"]",
+		"    out: .",
+		"    opts:",
+		"      paths: source_relative",
+		"      lang: python",
+		"      python_runtime: grpclib",
 		"",
-	}, "\n"), "internal/testproto")
+	}, "\n"))
 	if err == nil {
 		t.Fatal("easyp generate unexpectedly succeeded")
 	}
@@ -955,22 +953,21 @@ func TestGenerate_RejectsUnknownCustomParamAndAllowsBuiltInParams(t *testing.T) 
 	root := repoRoot(t)
 
 	output, err := runEasypGenerateExpectFailure(t, root, strings.Join([]string{
-		"generate:",
-		"  inputs:",
-		"    - directory:",
-		"        path: internal/testproto",
-		"        root: \".\"",
-		"  plugins:",
-		"    - command: [\"go\", \"run\", \"./cmd/protoc-gen-mcp\"]",
-		"      out: .",
-		"      opts:",
-		"        paths: source_relative",
-		"        Minternal/testproto/example/v1/example.proto: example.com/project/internal/testproto/example/v1;examplev1",
-		"        apilevelMinternal/testproto/example/v1/example.proto: API_OPEN",
-		"        lang: python",
-		"        python_runtme: google.protobuf",
+		"version: v1",
+		"inputs:",
+		"  paths:",
+		"    - internal/testproto",
+		"plugins:",
+		"  - command: [\"go\", \"run\", \"./cmd/protoc-gen-mcp\"]",
+		"    out: .",
+		"    opts:",
+		"      paths: source_relative",
+		"      Minternal/testproto/example/v1/example.proto: example.com/project/internal/testproto/example/v1;examplev1",
+		"      apilevelMinternal/testproto/example/v1/example.proto: API_OPEN",
+		"      lang: python",
+		"      python_runtme: google.protobuf",
 		"",
-	}, "\n"), "internal/testproto")
+	}, "\n"))
 	if err == nil {
 		t.Fatal("easyp generate unexpectedly succeeded")
 	}
@@ -987,7 +984,14 @@ func runEasyp(t *testing.T, dir string, config string, args ...string) string {
 		t.Fatalf("easyp not found in PATH: %v", err)
 	}
 
-	cmdArgs := append([]string{"--cfg", config}, args...)
+	cmdArgs := make([]string, 0, len(args)+2)
+	if len(args) > 0 {
+		cmdArgs = append(cmdArgs, args[0])
+		if config != "" {
+			cmdArgs = append(cmdArgs, "--config", config)
+		}
+		cmdArgs = append(cmdArgs, args[1:]...)
+	}
 	cmd := exec.Command("easyp", cmdArgs...)
 	cmd.Dir = dir
 
@@ -1003,19 +1007,30 @@ func exampleJavaOutputPath() string {
 	return javaSidecarOutputPath(jvmGeneratedFilenamePrefixForProtoPath("internal/testproto/example/v1/example.proto"))
 }
 
-func runEasypGenerateExpectFailure(t *testing.T, dir string, config string, pkg string) (string, error) {
+func runEasypGenerateExpectFailure(t *testing.T, dir string, config string) (string, error) {
 	t.Helper()
 
 	if _, err := exec.LookPath("easyp"); err != nil {
 		t.Fatalf("easyp not found in PATH: %v", err)
 	}
 
-	configPath := filepath.Join(t.TempDir(), "easyp.generate.yaml")
-	if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
+	tmpFile, err := os.CreateTemp(dir, ".easyp-test-*.easyp.gen.yaml")
+	if err != nil {
+		t.Fatalf("create temp config: %v", err)
+	}
+	configPath := tmpFile.Name()
+	t.Cleanup(func() {
+		_ = os.Remove(configPath)
+	})
+	if _, err := tmpFile.WriteString(config); err != nil {
+		_ = tmpFile.Close()
 		t.Fatalf("write temp config: %v", err)
 	}
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("close temp config: %v", err)
+	}
 
-	cmd := exec.Command("easyp", "--cfg", configPath, "generate", "-p", pkg, "-r", ".")
+	cmd := exec.Command("easyp", "generate", "--config", filepath.Base(configPath))
 	cmd.Dir = dir
 	output, err := cmd.CombinedOutput()
 	return string(output), err

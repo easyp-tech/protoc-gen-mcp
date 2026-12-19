@@ -30,15 +30,15 @@ sourceSets {
 
 tasks.register<Exec>("easypModDownload") {
     group = "build"
-    description = "Download protobuf dependencies declared in easyp.yaml."
-    commandLine("easyp", "--cfg", "easyp.yaml", "mod", "download")
+    description = "Download protobuf dependencies declared in protobuf.mod."
+    commandLine("easyp", "mod", "download")
 }
 
 tasks.register<Exec>("generateProto") {
     group = "build"
     description = "Generate protobuf Java classes and MCP Java sidecars."
     dependsOn("easypModDownload")
-    commandLine("easyp", "--cfg", "easyp.yaml", "generate", "-p", "proto", "-r", ".")
+    commandLine("easyp", "generate")
     doLast {
         delete("google", "src/generated/main/java/com/google")
     }
