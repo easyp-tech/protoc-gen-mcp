@@ -5,5 +5,5 @@ plugins {
 
 allprojects {
     group = "tech.easyp"
-    version = "1.2.0"
+    version = "1.2.1"
 }
