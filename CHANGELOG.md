@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Python runtime package carries its license file, authors, classifiers and
+  project links, and its README describes installation from PyPI. No runtime API
+  changes; runtime versions move to 1.2.1 together.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added

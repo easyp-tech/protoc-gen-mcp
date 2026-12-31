@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 
 # GENCODE_VERSION is bumped whenever generated code needs a newer runtime API.
 # Older generated code down to MIN_GENCODE_VERSION remains compatible.
