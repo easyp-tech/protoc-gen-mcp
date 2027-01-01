@@ -99,8 +99,8 @@ architecture unless explicitly revised.
 - `internal/codegen/testdata/node`: pinned npm package (official TypeScript
   SDK, Protobuf-ES, Ajv) used by the TypeScript compile, runtime and stdio tests
 - `runtime/python`: the `protoc-gen-mcp-runtime` Python package (module
-  `protoc_gen_mcp_runtime`; not on PyPI yet, the wheel is attached to each
-  GitHub release) that generated Python code imports: tool, prompt
+  `protoc_gen_mcp_runtime`; published to PyPI by the release workflow, the
+  wheel is also attached to each GitHub release) that generated Python code imports: tool, prompt
   and resource registries, dispatch, URI templates and content encoding; its
   unittest suite runs through `go test ./runtime/python`. Bump
   `GENCODE_VERSION` together with `pythonGencodeVersion` in the renderer when

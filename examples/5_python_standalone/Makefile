@@ -4,8 +4,8 @@ PYTHON ?= python3
 VENV ?= .venv
 VENV_PYTHON := $(VENV)/bin/python
 VENV_STAMP := $(VENV)/.installed
-# protoc-gen-mcp-runtime is not on PyPI yet: install it from this repository.
-# Outside the repository, point RUNTIME at the wheel attached to the release.
+# Install the runtime from this repository so the example runs current sources.
+# Outside the repository, set RUNTIME=protoc-gen-mcp-runtime to use PyPI.
 RUNTIME ?= ../../runtime/python
 
 $(VENV_PYTHON):
