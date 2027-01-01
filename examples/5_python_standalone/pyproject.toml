@@ -19,8 +19,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools]
 py-modules = []
 
-# protoc-gen-mcp-runtime is not on PyPI yet. `make setup` installs it from
-# ../../runtime/python; uv resolves it from the same path through this source.
+# Inside this repository the example uses the current runtime sources: `make
+# setup` installs ../../runtime/python and uv resolves the same path through
+# this source. Remove it in your own project to install from PyPI.
 [tool.uv.sources]
 protoc-gen-mcp-runtime = { path = "../../runtime/python" }
 

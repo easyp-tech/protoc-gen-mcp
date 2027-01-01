@@ -42,8 +42,7 @@ on the repository-root options package.
 
 Then run the example you need. Python, TypeScript and the JVM examples use
 the runtime built from this repository (`runtime/python`, `runtime/typescript`,
-`runtime/jvm`), because no runtime is published to PyPI, npm or Maven Central
-yet; build the TypeScript runtime once before example 8.
+`runtime/jvm`), so they always run the current sources; build the TypeScript runtime once before example 8.
 
 ```bash
 (cd examples/1_helloworld && go run main.go)

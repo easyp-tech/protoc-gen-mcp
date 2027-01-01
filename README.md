@@ -108,13 +108,13 @@ for Java, `io.modelcontextprotocol:kotlin-sdk-server` for Kotlin, and
 ## Install
 
 The latest release is
-[v1.2.0](https://github.com/easyp-tech/protoc-gen-mcp/releases/tag/v1.2.0).
+[v1.2.1](https://github.com/easyp-tech/protoc-gen-mcp/releases/tag/v1.2.1).
 Install the prebuilt binary with SHA-256 checksum verification (Linux, macOS, and CI/CD):
 
 ```bash
 curl -fsSL https://easyp.tech/install-mcp.sh | sh
 # or pin a release and destination directory:
-curl -fsSL https://easyp.tech/install-mcp.sh | sh -s -- -b /usr/local/bin v1.2.0
+curl -fsSL https://easyp.tech/install-mcp.sh | sh -s -- -b /usr/local/bin v1.2.1
 ```
 
 Prebuilt archives are also published on the release page:
@@ -196,7 +196,7 @@ roots (
 	.
 )
 
-require github.com/easyp-tech/protoc-gen-mcp v1.2.0
+require github.com/easyp-tech/protoc-gen-mcp v1.2.1
 ```
 
 ```yaml
@@ -211,7 +211,7 @@ plugins:
     out: .
     opts:
       paths: source_relative
-  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
+  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.1"]
     out: .
     opts:
       paths: source_relative
@@ -219,7 +219,7 @@ plugins:
   - name: python
     with_imports: true
     out: .
-  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
+  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.1"]
     out: .
     opts:
       lang: python
@@ -232,7 +232,7 @@ plugins:
     out: src/generated/main/java
   - name: kotlin # Kotlin only
     out: src/generated/main/kotlin
-  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
+  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.1"]
     out: src/generated/main/java # src/generated/main/kotlin for lang=kotlin
     opts:
       paths: source_relative
@@ -244,14 +244,14 @@ plugins:
     opts:
       target: ts
       import_extension: js
-  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
+  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.1"]
     out: src/generated
     opts:
       lang: typescript
   # Swift: protoc-gen-swift must be on PATH
   - name: swift
     out: Sources/App/Generated
-  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.0"]
+  - command: ["go", "run", "github.com/easyp-tech/protoc-gen-mcp/cmd/protoc-gen-mcp@v1.2.1"]
     out: Sources/App/Generated
     opts:
       paths: source_relative
@@ -279,8 +279,8 @@ Language notes:
   `mcp` SDK package. Enable `with_imports: true` on the Python plugin when your
   protos import other packages. Generated modules import the
   `protoc-gen-mcp-runtime` package, which holds the tool, prompt and resource
-  registries; it is not on PyPI yet, so install the wheel attached to the
-  release (see [Runtime packages](#runtime-packages)). Generated code checks
+  registries; install it with `pip install protoc-gen-mcp-runtime` (see
+  [Runtime packages](#runtime-packages)). Generated code checks
   on import that the runtime matches it. With
   `option (mcp.options.v1.server)` a module also exports
   `create_<file>_mcp_http_app(server, verifier=None)`, an ASGI app (for
@@ -332,7 +332,7 @@ Language notes:
   (swift-protobuf 1.39+), in the same module. The runtime ships from this
   repository as a Swift package resolved by git, like the Go module, so no
   registry is involved:
-  `.package(url: "https://github.com/easyp-tech/protoc-gen-mcp.git", from: "1.2.0")`,
+  `.package(url: "https://github.com/easyp-tech/protoc-gen-mcp.git", from: "1.2.1")`,
   with the products
   `ProtocGenMCPRuntime` and, for files with a server option,
   `ProtocGenMCPHTTP`. Handlers are `Sendable` protocols with `async throws`
@@ -350,18 +350,18 @@ Language notes:
 
 ### Runtime packages
 
-The runtimes are versioned with the plugin, but **none of them is published
-to a package registry yet**: there is no PyPI, npm or Maven Central release.
-Every GitHub release carries the Python wheel and the npm tarball, so
-install them straight from the release:
+The runtimes are versioned with the plugin. The Python runtime is on
+[PyPI](https://pypi.org/project/protoc-gen-mcp-runtime/) since v1.2.1. The
+TypeScript runtime is not on npm yet, so install the tarball attached to the
+GitHub release:
 
 ```bash
-pip install https://github.com/easyp-tech/protoc-gen-mcp/releases/download/v1.2.0/protoc_gen_mcp_runtime-1.2.0-py3-none-any.whl
-npm install https://github.com/easyp-tech/protoc-gen-mcp/releases/download/v1.2.0/easyp-tech-protoc-gen-mcp-runtime-1.2.0.tgz
+pip install protoc-gen-mcp-runtime
+npm install https://github.com/easyp-tech/protoc-gen-mcp/releases/download/v1.2.1/easyp-tech-protoc-gen-mcp-runtime-1.2.1.tgz
 ```
 
-The JVM runtimes (`tech.easyp:protoc-gen-mcp-runtime`,
-`protoc-gen-mcp-runtime-kotlin` and `protoc-gen-mcp-runtime-oauth`) are not
+The JVM runtimes are not on Maven Central yet (`tech.easyp:protoc-gen-mcp-runtime`,
+`protoc-gen-mcp-runtime-kotlin` and `protoc-gen-mcp-runtime-oauth`) and are not
 attached to the release. Build them from a checkout of the release tag with
 `gradle -p runtime/jvm publishToMavenLocal` and add `mavenLocal()` to your
 repositories, or use them through a Gradle `includeBuild` of `runtime/jvm`
