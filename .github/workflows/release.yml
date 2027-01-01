@@ -29,9 +29,10 @@ jobs:
       - name: Check runtime versions match the tag
         run: |
           python_version="$(python3 -c 'import tomllib; print(tomllib.load(open("runtime/python/pyproject.toml", "rb"))["project"]["version"])')"
+          python_constant="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' runtime/python/protoc_gen_mcp_runtime/_version.py)"
           typescript_version="$(node -p 'require("./runtime/typescript/package.json").version')"
           jvm_version="$(sed -n 's/^ *version = "\(.*\)"/\1/p' runtime/jvm/build.gradle.kts)"
-          for pair in "runtime/python:${python_version}" "runtime/typescript:${typescript_version}" "runtime/jvm:${jvm_version}"; do
+          for pair in "runtime/python:${python_version}" "runtime/python/protoc_gen_mcp_runtime/_version.py:${python_constant}" "runtime/typescript:${typescript_version}" "runtime/jvm:${jvm_version}"; do
             if [[ "v${pair#*:}" != "${GITHUB_REF_NAME}" ]]; then
               echo "${pair%%:*} version ${pair#*:} does not match tag ${GITHUB_REF_NAME}" >&2
               exit 1
